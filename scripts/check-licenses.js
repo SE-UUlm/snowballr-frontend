@@ -2,7 +2,7 @@
 Checks that every installed package (direct and transitive) uses an allowed license.
 
 Usage:
-    node scripts/check-licenses.js --onlyAllow '<license>;<license>;...' [--excludePackages '<name>@<version>;...'] [--summary]
+    node scripts/check-licenses.js --onlyAllow '<license>;<license>;...' [--summary]
 
 The packages and their licenses come from `pnpm licenses list`, as `license-checker` only finds the top-level
 packages in pnpm's `node_modules` layout. The flags and their matching follow `license-checker`'s: a package is
@@ -14,7 +14,6 @@ import { parseArgs } from "node:util";
 const { values } = parseArgs({
     options: {
         onlyAllow: { type: "string" },
-        excludePackages: { type: "string", default: "" },
         summary: { type: "boolean", default: false },
     },
 });
@@ -33,7 +32,6 @@ if (values.onlyAllow === undefined) {
 }
 
 const allowedLicenses = splitList(values.onlyAllow);
-const excludedPackages = new Set(splitList(values.excludePackages));
 
 /** @type {Record<string, { name: string, versions: string[] }[]>} */
 const packagesByLicense = JSON.parse(
@@ -51,14 +49,9 @@ for (const [license, packages] of Object.entries(packagesByLicense)) {
 
     for (const { name, versions } of packages) {
         for (const version of versions) {
-            const id = `${name}@${version}`;
-            if (excludedPackages.has(id)) {
-                continue;
-            }
-
             packageCountByLicense.set(license, (packageCountByLicense.get(license) ?? 0) + 1);
             if (!isAllowed) {
-                violations.push(`Package "${id}" is licensed under "${license}".`);
+                violations.push(`Package "${name}@${version}" is licensed under "${license}".`);
             }
         }
     }
