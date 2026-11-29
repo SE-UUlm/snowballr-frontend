@@ -2,13 +2,13 @@ To test the functionality of our app, we employ unit, integration, and end-to-en
 you can use:
 
 ```bash
-npm run test
+pnpm run test
 ```
 
 or
 
 ```bash
-npm run test:and-open-coverage
+pnpm run test:and-open-coverage
 ```
 
 to run the test and open the generated coverage report.
@@ -53,7 +53,7 @@ Unit tests are used to test individual functions or components in isolation. The
 [tests/unit](https://github.com/SE-UUlm/snowballr-frontend/tree/develop/tests/unit) directory. Run them with:
 
 ```bash
-npm run test:unit
+pnpm run test:unit
 ```
 
 ## Integration Tests
@@ -63,7 +63,7 @@ Integration tests are used to test the interaction between different components 
 Run them with:
 
 ```bash
-npm run test:integration
+pnpm run test:integration
 ```
 
 The location of the tests should mirror the location of the components they are testing. For example, a test for a
@@ -138,13 +138,13 @@ The tests are located in the [tests/e2e](https://github.com/SE-UUlm/snowballr-fr
 and can be run with:
 
 ```bash
-npm run test:e2e
+pnpm run test:e2e
 ```
 
 To only execute the tests related to changes (compared to the `develop` branch), run:
 
 ```bash
-npm run test:e2e:fast
+pnpm run test:e2e:fast
 ```
 
 As running the entire end-to-end test suite can take some time, this can be useful for testing new
@@ -215,16 +215,16 @@ Visual regression tests detect unintended changes to the appearance of the app, 
 They are a separate Playwright suite located in the
 [tests/visual](https://github.com/SE-UUlm/snowballr-frontend/tree/develop/tests/visual) directory, configured in
 [`playwright.visual.config.ts`](https://github.com/SE-UUlm/snowballr-frontend/blob/develop/playwright.visual.config.ts),
-and are not part of `npm run test:e2e`. Run them with:
+and are not part of `pnpm run test:e2e`. Run them with:
 
 ```bash
-npm run test:visual
+pnpm run test:visual
 ```
 
 If a screenshot differs, the test fails and the report shows the expected, actual and diff images:
 
 ```bash
-npm run test:visual:show-report
+pnpm run test:visual:show-report
 ```
 
 In CI, the job _Visual Regression Testing with Playwright_ always runs the complete suite, never only the tests related
@@ -241,7 +241,7 @@ not run on your machine, but in the official
 
 - [`scripts/run-visual-tests.js`](https://github.com/SE-UUlm/snowballr-frontend/blob/develop/scripts/run-visual-tests.js)
   starts the container, runs Playwright against it and stops the container again. The image tag is taken from the
-  installed `@playwright/test` version in `package-lock.json`, as client and server versions must match exactly.
+  installed `@playwright/test` version in `node_modules`, as client and server versions must match exactly.
 - The tests themselves, the preview server of the frontend and the mock backends still run on your machine.
   `exposeNetwork: "<loopback>"` lets the browser in the container reach them via `localhost`, so the regular E2E
   fixtures and POMs can be reused. Unlike the E2E tests, every run builds the app and starts a new preview server, as
@@ -252,7 +252,7 @@ not run on your machine, but in the official
 
 Like the E2E tests, the visual tests require Docker to be installed and running. Without it, the scripts fail
 immediately. They also need network access: the first run pulls the Docker image, and every run downloads
-`playwright@<version>` from npm inside the container to start the browser server.
+`playwright@<version>` from the npm registry inside the container to start the browser server.
 
 ### Writing a Visual Test
 
@@ -295,7 +295,7 @@ Keep the screenshots deterministic:
 Finally, run the new test a few times to make sure it is stable:
 
 ```bash
-npm run test:visual -- tests/visual/path/to/new.visual.ts --repeat-each=5
+pnpm run test:visual tests/visual/path/to/new.visual.ts --repeat-each=5
 ```
 
 ### Updating Baselines
@@ -304,7 +304,7 @@ The baselines are stored next to the tests in `*.visual.ts-snapshots/` directori
 Git LFS). When you change the appearance on purpose or add a new test, create or update the baselines with:
 
 ```bash
-npm run test:visual:update
+pnpm run test:visual:update
 ```
 
 This rewrites only the baselines that differ or are missing, and afterwards compresses them losslessly with
@@ -319,7 +319,7 @@ a test file, delete the old PNG yourself, otherwise it stays in the repository u
 
 - **Playwright**: A new version comes with a new browser build, which may render some pixels differently, so a bump
   (e.g. by Dependabot) may fail the visual tests. The scripts pick up the new Docker image automatically. Check out the
-  branch, run `npm run test:visual:update`, review the changed baselines and commit them to that branch.
+  branch, run `pnpm run test:visual:update`, review the changed baselines and commit them to that branch.
 - **Mock backend**: The visual test data is created through the API of the mock backend
   ([`mock-backend-version.js`](https://github.com/SE-UUlm/snowballr-frontend/blob/develop/tests/e2e/utils/helper/mock-backend-version.js)),
   so a changed behavior can change the screenshots as well. Proceed in the same way.

@@ -23,10 +23,10 @@ jobs:
               uses: ./.github/workflows/setup/
 
             - name: Run License Check
-              run: npm run license-check
+              run: pnpm run license-check
 
             - name: Linting
-              run: npm run lint
+              run: pnpm run lint
 
     unit-test:
         name: Unit Testing with Vitest
@@ -39,7 +39,7 @@ jobs:
               uses: ./.github/workflows/setup/
 
             - name: Run unit tests
-              run: npm run test:unit
+              run: pnpm run test:unit
 
             - name: Upload coverage report
               uses: actions/upload-artifact@v7
@@ -61,7 +61,7 @@ jobs:
               uses: ./.github/workflows/setup/
 
             - name: Run integration tests
-              run: npm run test:integration
+              run: pnpm run test:integration
 
             - name: Upload coverage report
               uses: actions/upload-artifact@v7
@@ -167,4 +167,4 @@ jobs:
               uses: ./.github/workflows/setup/
 
             - name: Run all checks
-              run: npm run check
+              run: pnpm run check

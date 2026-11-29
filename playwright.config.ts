@@ -23,7 +23,7 @@ export default defineConfig({
         trace: "on",
     },
     webServer: {
-        command: "npm run build && npm run preview",
+        command: "pnpm run build && pnpm run preview",
         port: 4173,
         env: {
             PUBLIC_API_BASE_URL: "http://localhost:3001",

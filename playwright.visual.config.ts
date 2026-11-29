@@ -16,7 +16,7 @@ import { defineConfig, devices } from "@playwright/test";
 const wsEndpoint = process.env.PW_VISUAL_WS_ENDPOINT;
 if (!wsEndpoint) {
     throw new Error(
-        "PW_VISUAL_WS_ENDPOINT is not set. Run the visual tests via `npm run test:visual`.",
+        "PW_VISUAL_WS_ENDPOINT is not set. Run the visual tests via `pnpm run test:visual`.",
     );
 }
 
@@ -59,7 +59,7 @@ export default defineConfig({
         },
     },
     webServer: {
-        command: "npm run build && npm run preview",
+        command: "pnpm run build && pnpm run preview",
         port: 4173,
         env: {
             PUBLIC_API_BASE_URL: "http://localhost:3001",

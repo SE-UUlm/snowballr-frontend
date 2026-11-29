@@ -15,7 +15,8 @@ which it cannot erase - deactivating it lets Playwright transform those files in
 const NO_TYPE_STRIPPING_FLAG = "--no-experimental-strip-types";
 
 // At the moment, this workaround only needs to be applied when running playwright.
-const BASE_COMMAND = "node_modules/playwright/cli.js";
+// Only direct dependencies are linked into `node_modules`, so this is @playwright/test's CLI, not playwright's.
+const BASE_COMMAND = "node_modules/@playwright/test/cli.js";
 
 /**
  * Runs playwright with the "--no-experimental-strip-types" flag.

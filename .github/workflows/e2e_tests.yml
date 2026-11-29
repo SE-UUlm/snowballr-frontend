@@ -62,7 +62,7 @@ jobs:
                   # given arguments, splitting them into shards of TESTS_PER_SHARD tests (at least one).
                   create_matrix() {
                     local test_count shards shard_array
-                    test_count="$(npx playwright test --list --reporter list "$@" | tail -n1 | sed -E 's/^Total: *([0-9]+).*/\1/')"
+                    test_count="$(pnpm exec playwright test --list --reporter list "$@" | tail -n1 | sed -E 's/^Total: *([0-9]+).*/\1/')"
                     if ! [[ "$test_count" =~ ^[0-9]+$ ]]; then
                       echo "Error: Failed to extract a valid test count. Got: '$test_count'" >&2
                       return 1
@@ -106,7 +106,7 @@ jobs:
 
             - name: Run only tests for changed code (fail fast)
               id: fail-fast-run
-              run: npm run test:e2e -- --shard ${{ matrix.shard }}/${{ strategy.job-total }} --only-changed=origin/${{ github.base_ref }}
+              run: pnpm run test:e2e --shard ${{ matrix.shard }}/${{ strategy.job-total }} --only-changed=origin/${{ github.base_ref }}
 
             - name: Archive Playwright report
               uses: actions/upload-artifact@v7
@@ -135,7 +135,7 @@ jobs:
               uses: ./.github/workflows/e2e-setup/
 
             - name: Run E2E tests
-              run: npm run test:e2e -- --shard ${{ matrix.shard }}/${{ strategy.job-total }}
+              run: pnpm run test:e2e --shard ${{ matrix.shard }}/${{ strategy.job-total }}
 
             - name: Archive Playwright report
               uses: actions/upload-artifact@v7
@@ -171,7 +171,7 @@ jobs:
 
             # The browser runs in the Playwright Docker image, so no local browsers are installed.
             - name: Run visual regression tests
-              run: npm run test:visual -- --shard ${{ matrix.shard }}/${{ strategy.job-total }}
+              run: pnpm run test:visual --shard ${{ matrix.shard }}/${{ strategy.job-total }}
 
             - name: Archive visual regression report
               uses: actions/upload-artifact@v7
