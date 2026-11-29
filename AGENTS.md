@@ -131,8 +131,8 @@ and point to the canonical page.
   the component / testing conventions in wiki/Contributing.md and wiki/Testing.md.
 - Ask first: bumping the `@se-uulm/snowballr-grpc-client` dependency (changes the generated client); changes to gRPC
   transport config (`src/lib/api/client.ts`); changes to the root layout's auth/user-fetch logic; changes to
-  `compose.yaml`, Dockerfile, or e2e sharding strategy; changes to the license-check allowlist in `package.json`
-  (`license-check`).
+  `compose.yaml`, Dockerfile, or e2e sharding strategy; changes to the license-check allowlist
+  (`ALLOWED_LICENSES` in `scripts/check-licenses.js`).
 - Never do: commit secrets / real API base URLs to `.env`; copy or vendor the generated API client into `src/`
   (import it from the `@se-uulm/snowballr-grpc-client` package instead); commit `build/`, `node_modules/`,
   `e2e-report/`, `test-results/`, or `coverage/`; introduce `null`/`undefined` user checks downstream of the
@@ -154,7 +154,7 @@ and point to the canonical page.
 - Lint: `pnpm run lint` (Prettier check + ESLint)
 - Auto-fix lint: `pnpm run lint:fix`
 - Markdown lint: `pnpm run lint-md`
-- License check: `pnpm run license-check` (allowlist defined in `package.json`)
+- License check: `pnpm run license-check` (allowlist in `scripts/check-licenses.js`)
 
 ### Tests
 
