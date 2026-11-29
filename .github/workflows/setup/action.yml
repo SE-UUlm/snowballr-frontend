@@ -3,16 +3,16 @@ description: Setup Frontend CI/CD pipeline
 runs:
     using: composite
     steps:
+        # Installs the pnpm version pinned in `packageManager`. It has to run before setup-node, which detects pnpm
+        # from `packageManager` and asks it for the store directory to cache.
+        - name: Setup pnpm
+          uses: pnpm/action-setup@v6
+
+        # Also caches the pnpm store, keyed by pnpm-lock.yaml.
         - name: Setup Node.js
           uses: actions/setup-node@v5
           with:
               node-version-file: .nvmrc
-
-        # Installs the pnpm version pinned in `packageManager` and caches its store, keyed by pnpm-lock.yaml.
-        - name: Setup pnpm
-          uses: pnpm/action-setup@v6
-          with:
-              cache: true
 
         - name: Install dependencies
           shell: bash
