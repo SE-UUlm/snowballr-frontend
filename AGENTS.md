@@ -65,7 +65,7 @@ and point to the canonical page.
 ├── markdownlint.json
 ├── .nvmrc                          # Node version (single source of truth for CI + Dockerfile)
 ├── pnpm-workspace.yaml             # pnpm settings (engine check, minimum release age)
-└── package.json                    # also pins the pnpm version (`packageManager`)
+└── package.json
 ```
 
 ## Where to look
