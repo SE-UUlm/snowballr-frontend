@@ -37,8 +37,8 @@ function assertDockerAvailable() {
 
 /** The exact installed @playwright/test version; client and server versions must match. */
 function getPlaywrightVersion() {
-    const lock = JSON.parse(readFileSync(join(ROOT, "package-lock.json"), "utf8"));
-    return lock.packages["node_modules/@playwright/test"].version;
+    const manifest = join(ROOT, "node_modules", "@playwright", "test", "package.json");
+    return JSON.parse(readFileSync(manifest, "utf8")).version;
 }
 
 /** Starts `playwright run-server` in a detached container and returns the container id. */

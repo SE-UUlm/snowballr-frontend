@@ -64,6 +64,7 @@ and point to the canonical page.
 ├── components.json                 # shadcn-svelte config
 ├── markdownlint.json
 ├── .nvmrc                          # Node version (single source of truth for CI + Dockerfile)
+├── pnpm-workspace.yaml             # pnpm settings (engine check, minimum release age)
 └── package.json
 ```
 
@@ -99,6 +100,9 @@ and point to the canonical page.
 
 - **Stack:** SvelteKit 2 + Svelte 5 (runes: `$props`, `$derived`, ...), TypeScript, Tailwind v4 + shadcn-svelte
   primitives. Build with Vite; production preview with `@sveltejs/adapter-node`.
+- **Package manager:** pnpm, pinned in `packageManager`; settings (`engineStrict`, `minimumReleaseAge`) live in
+  `pnpm-workspace.yaml`. Only direct dependencies resolve, so anything imported or run (`pnpm exec`) must be
+  declared in `package.json`. pnpm passes a literal `--` on to the script, so append script arguments without it.
 - **Transport:** gRPC-Web via `@protobuf-ts/grpcweb-transport`. The browser talks to a gRPC-Web proxy that
   forwards to the backend (proxy is provided by the umbrella `snowballr` repo).
 - **Imports:** Use the subpath imports `#lib/*`, `#routes/*` (tests only) and `#tests/*` from `package.json` with
@@ -127,8 +131,8 @@ and point to the canonical page.
   the component / testing conventions in wiki/Contributing.md and wiki/Testing.md.
 - Ask first: bumping the `@se-uulm/snowballr-grpc-client` dependency (changes the generated client); changes to gRPC
   transport config (`src/lib/api/client.ts`); changes to the root layout's auth/user-fetch logic; changes to
-  `compose.yaml`, Dockerfile, or e2e sharding strategy; changes to the license-check allowlist in `package.json`
-  (`license-check`).
+  `compose.yaml`, Dockerfile, or e2e sharding strategy; changes to the license-check allowlist
+  (`ALLOWED_LICENSES` in `scripts/check-licenses.js`).
 - Never do: commit secrets / real API base URLs to `.env`; copy or vendor the generated API client into `src/`
   (import it from the `@se-uulm/snowballr-grpc-client` package instead); commit `build/`, `node_modules/`,
   `e2e-report/`, `test-results/`, or `coverage/`; introduce `null`/`undefined` user checks downstream of the
@@ -138,32 +142,32 @@ and point to the canonical page.
 
 ### Install / dev / build
 
-- Install: `npm install`
-- Dev server: `npm run dev` (opens browser via `--open`)
-- Build: `npm run build`
-- Production preview: `npm run preview` (or `npm run prod` = build + preview)
-- Type check: `npm run check` (or `npm run check:watch`)
+- Install: `pnpm install`
+- Dev server: `pnpm run dev` (opens browser via `--open`)
+- Build: `pnpm run build`
+- Production preview: `pnpm run preview` (or `pnpm run prod` = build + preview)
+- Type check: `pnpm run check` (or `pnpm run check:watch`)
 
 ### Lint / format
 
-- Format: `npm run format` (Prettier)
-- Lint: `npm run lint` (Prettier check + ESLint)
-- Auto-fix lint: `npm run lint:fix`
-- Markdown lint: `npm run lint-md`
-- License check: `npm run license-check` (allowlist defined in `package.json`)
+- Format: `pnpm run format` (Prettier)
+- Lint: `pnpm run lint` (Prettier check + ESLint)
+- Auto-fix lint: `pnpm run lint:fix`
+- Markdown lint: `pnpm run lint-md`
+- License check: `pnpm run license-check` (allowlist in `scripts/check-licenses.js`)
 
 ### Tests
 
-- All tests: `npm run test` (no-e2e + e2e)
-- Unit: `npm run test:unit` (UI: `npm run test:unit:ui`)
-- Integration: `npm run test:integration` (UI: `npm run test:integration:ui`)
-- E2E: `npm run test:e2e`
-- E2E (fast — only changed vs `develop`): `npm run test:e2e:fast`
-- E2E report: `npm run test:e2e:show-report`
-- Visual regression: `npm run test:visual` (update baselines: `npm run test:visual:update`, report:
-  `npm run test:visual:show-report`)
-- Coverage report: `npm run show-coverage` (or `npm run test:and-open-coverage`)
-- Vitest only (no e2e): `npm run test:no-e2e`
+- All tests: `pnpm run test` (no-e2e + e2e)
+- Unit: `pnpm run test:unit` (UI: `pnpm run test:unit:ui`)
+- Integration: `pnpm run test:integration` (UI: `pnpm run test:integration:ui`)
+- E2E: `pnpm run test:e2e`
+- E2E (fast — only changed vs `develop`): `pnpm run test:e2e:fast`
+- E2E report: `pnpm run test:e2e:show-report`
+- Visual regression: `pnpm run test:visual` (update baselines: `pnpm run test:visual:update`, report:
+  `pnpm run test:visual:show-report`)
+- Coverage report: `pnpm run show-coverage` (or `pnpm run test:and-open-coverage`)
+- Vitest only (no e2e): `pnpm run test:no-e2e`
 
 ### Docker
 
@@ -171,7 +175,7 @@ and point to the canonical page.
 
 ## Style, checks, and tests
 
-- **Style:** Prettier (configured via the standard ESLint/Prettier setup; run `npm run format`). Svelte 5 runes
+- **Style:** Prettier (configured via the standard ESLint/Prettier setup; run `pnpm run format`). Svelte 5 runes
   syntax (`$props`, `$derived`, ...). Markdown follows `markdownlint.json`.
 - **Checks:** ESLint (`eslint.config.js`), `svelte-check` for TS, Prettier check, license check.
 - **Testing conventions (wiki/Testing.md):**
@@ -181,7 +185,7 @@ and point to the canonical page.
   - E2E: use `shared-fixture.ts` or `isolated-fixture.ts` (not `@playwright/test`'s `test` directly), use
     POMs (`*-page-model.ts`, `*-dialog-model.ts`, ...), simulate every user click rather than batching.
   - Visual: use `tests/visual/utils/visual-fixture.ts` and its fixed `visualData` (not the model builder); write
-    baselines only via `npm run test:visual:update`, which renders in the same Docker image as CI.
+    baselines only via `pnpm run test:visual:update`, which renders in the same Docker image as CI.
 
 Example integration test naming:
 

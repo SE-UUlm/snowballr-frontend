@@ -31,8 +31,12 @@ The environment variables are as follows:
 
 Building from source requires Node.js 22.12 or newer, or any Node.js 24 release. The version used by CI and the
 production image is pinned in [`.nvmrc`](https://github.com/SE-UUlm/snowballr-frontend/blob/develop/.nvmrc), so if
-you use [nvm](https://github.com/nvm-sh/nvm) you can simply run `nvm use`. Other versions are rejected by npm with
-an `EBADDEVENGINES` error.
+you use [nvm](https://github.com/nvm-sh/nvm) you can simply run `nvm use`. Other versions are rejected by pnpm with
+an `ERR_PNPM_BAD_RUNTIME_VERSION` error.
+
+Dependencies are managed with [pnpm](https://pnpm.io). Install it once, e.g. with `npm install --global pnpm` (see
+the [installation guide](https://pnpm.io/installation) for other ways); pnpm then switches to the version pinned in
+the `packageManager` field of `package.json` on its own.
 
 To build the project from source, run the following commands:
 
@@ -40,7 +44,7 @@ To build the project from source, run the following commands:
 git clone git@github.com:SE-UUlm/snowballr-frontend.git
 cd snowballr-frontend
 nvm use
-npm install
+pnpm install
 ```
 
 The generated API client code comes from the installed
@@ -51,13 +55,13 @@ imported per proto module, e.g. `@se-uulm/snowballr-grpc-client/project`. Only `
 Now you're good to go! Start the development server with:
 
 ```bash
-npm run dev
+pnpm run dev
 ```
 
 or create the production version:
 
 ```bash
-npm run build
+pnpm run build
 ```
 
-You can preview the production build with `npm run preview`.
+You can preview the production build with `pnpm run preview`.

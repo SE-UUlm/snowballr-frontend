@@ -1,0 +1,10 @@
+# Refuse to install dependencies whose `engines` field excludes the running Node.js version.
+# (The project's own Node.js range in `devEngines.runtime` is enforced by pnpm regardless.)
+engineStrict: true
+
+# Only install package versions that have been published for at least seven days (in minutes),
+# to give the community time to spot compromised releases.
+minimumReleaseAge: 10080
+minimumReleaseAgeExclude:
+    # Our own generated gRPC client is released together with the backend and needed immediately.
+    - "@se-uulm/snowballr-grpc-client"

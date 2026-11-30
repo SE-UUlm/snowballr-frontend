@@ -14,15 +14,20 @@ WORKDIR /usr/src/app
 # Create a stage for installing production dependencies.
 FROM base AS build
 
-# Download dependencies as a separate step to take advantage of Docker's caching.
-# Leverage a cache mount to /root/.npm to speed up subsequent builds.
-# Leverage bind mounts to package.json, package-lock.json and .npmrc to avoid having to copy
-# them into this layer. .npmrc is mounted so its settings (engine-strict, min-release-age) apply.
+# Install the pnpm version pinned in the `packageManager` field of package.json.
 RUN --mount=type=bind,source=package.json,target=package.json \
-    --mount=type=bind,source=package-lock.json,target=package-lock.json \
-    --mount=type=bind,source=.npmrc,target=.npmrc \
-    --mount=type=cache,target=/root/.npm \
-    npm ci
+    npm install --global "$(node -p 'require("./package.json").packageManager')"
+
+# Download dependencies as a separate step to take advantage of Docker's caching.
+# Leverage a cache mount for the pnpm store to speed up subsequent builds.
+# Leverage bind mounts to package.json, pnpm-lock.yaml and pnpm-workspace.yaml to avoid having to
+# copy them into this layer. pnpm-workspace.yaml is mounted so its settings (engineStrict,
+# minimumReleaseAge) apply.
+RUN --mount=type=bind,source=package.json,target=package.json \
+    --mount=type=bind,source=pnpm-lock.yaml,target=pnpm-lock.yaml \
+    --mount=type=bind,source=pnpm-workspace.yaml,target=pnpm-workspace.yaml \
+    --mount=type=cache,target=/pnpm/store \
+    pnpm install --frozen-lockfile --store-dir /pnpm/store
 
 # Copy the rest of the source files into the image.
 COPY . .
@@ -30,7 +35,7 @@ COPY . .
 # The actual variable will be passed at runtime.
 RUN echo 'PUBLIC_API_BASE_URL=http://localhost:8080' > .env
 # Run the build script.
-RUN npm run build
+RUN pnpm run build
 
 ################################################################################
 # Create a new stage to run the application with minimal runtime dependencies

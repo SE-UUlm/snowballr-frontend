@@ -3,6 +3,9 @@ description: Setup Frontend CI/CD pipeline
 runs:
     using: composite
     steps:
+        - name: Setup pnpm
+          uses: pnpm/action-setup@v6
+
         - name: Setup Node.js
           uses: actions/setup-node@v5
           with:
@@ -10,8 +13,8 @@ runs:
 
         - name: Install dependencies
           shell: bash
-          run: npm ci
+          run: pnpm install --frozen-lockfile
 
         - name: Svelte-Kit sync
           shell: bash
-          run: npx svelte-kit sync
+          run: pnpm exec svelte-kit sync
