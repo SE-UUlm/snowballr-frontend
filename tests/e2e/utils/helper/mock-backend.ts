@@ -3,7 +3,6 @@ import type { Browser, Page } from "@playwright/test";
 import { GrpcStatusCode, GrpcWebFetchTransport } from "@protobuf-ts/grpcweb-transport";
 import { exec, execSync } from "node:child_process";
 import { CookieJar, Cookie } from "tough-cookie";
-import crossFetch from "cross-fetch";
 import cookieFetch from "fetch-cookie";
 import { Nothing } from "@se-uulm/snowballr-grpc-client/base";
 import { MOCK_BACKEND_IMAGE } from "#tests/e2e/utils/helper/mock-backend-version.js";
@@ -45,7 +44,7 @@ export class AuthSnowballRClient extends SnowballRClient {
         const cookieJar = new CookieJar();
         const transport = new GrpcWebFetchTransport({
             baseUrl: mockBackend.endpoint,
-            fetch: cookieFetch(crossFetch, cookieJar),
+            fetch: cookieFetch(fetch, cookieJar),
             fetchInit: { credentials: "include" },
         });
         super(transport);
