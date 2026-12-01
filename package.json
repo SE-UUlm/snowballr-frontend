@@ -28,7 +28,7 @@
         "format": "prettier --write .",
         "lint": "prettier --check . && eslint .",
         "lint:fix": "eslint --fix .",
-        "lint-md": "markdownlint --config markdownlint.json **/*.md",
+        "lint-md": "markdownlint --config markdownlint.json \"**/*.md\"",
         "test": "pnpm run test:no-e2e && pnpm run test:e2e",
         "show-coverage": "open coverage/index.html",
         "test:unit": "vitest --project unit",
