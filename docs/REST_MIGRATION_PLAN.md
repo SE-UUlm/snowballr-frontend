@@ -37,7 +37,7 @@ side inside `src/lib/api/`, and a domain module switches from gRPC to REST witho
 | E2E proxy           | The browser's gRPC-Web requests are translated to native gRPC in `page.route` by a small TypeScript translator (all RPCs are unary). It is deleted at cutover                                                                       |
 | E2E seeding         | Test data is seeded with the generated REST client (in Node, with `fetch-cookie`), even while the browser still talks gRPC                                                                                                          |
 | Domain readiness    | A domain switches only once its backend side is complete on `develop` (controllers, Bean Validation, `errorCode`, `@WebMvcTest`) and a beta client with it is published. The order follows the backend's                            |
-| Dependency versions | The REST client is pinned to an exact version and excluded from `minimumReleaseAge`, like the gRPC client. Each domain switch bumps the client and the e2e backend image together                                                   |
+| Dependency versions | The REST client is pinned to an exact version and excluded from `minimumReleaseAge`, like the gRPC client. Both clients always match the pinned e2e backend image, so every bump of the image bumps them too                        |
 
 Domains (the 12 backend services, used as the per-domain unit of work in step 5):
 `Authentication`, `User`, `Project`, `Paper`, `Review`, `Criterion`, `ProjectPaper`, `ProjectMember`,
@@ -66,6 +66,14 @@ Tracked by [SE-UUlm/snowballr#69](https://github.com/SE-UUlm/snowballr/issues/69
 - [ ] Check that the fetcher orchestrator and scheduler hold no state that a truncate leaves stale
 - [ ] TypeScript gRPC-Web → gRPC translator in `page.route`, including cookie and `set-cookie` ↔ metadata
 - [ ] Seed test data with the generated REST client
+- [ ] Bump `@se-uulm/snowballr-grpc-client` to the version built from the pinned backend's commit. Adapt
+      `project-paper.ts` and `review.ts` to `ProjectPaperRequest` (project ID + paper ID) and drop uses of
+      `Project.Paper.id`. Replace the e2e cleanup through the removed `RemovePaperFromProject` with truncation and
+      fresh users
+- [ ] Visual seed: set the decision matrix to one reviewer (`ACCEPTED` ← 1 × accepted, `DECLINED` ← 1 × declined) and
+      let `createReview` set the paper decisions instead of the removed `UpdateProjectPaper`. Check the baselines for
+      the project turning `ACTIVE_LOCKED` after the first review, and that no fetchers are configured, so accepting a
+      paper starts no snowballing
 - [ ] Update wiki/Testing.md
 - [ ] Archive `snowballr-mock-backend` once nothing else depends on it
 
