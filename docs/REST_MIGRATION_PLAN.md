@@ -73,6 +73,8 @@ Tracked by [SE-UUlm/snowballr#69](https://github.com/SE-UUlm/snowballr/issues/69
 
 Needs [backend#742](https://github.com/SE-UUlm/snowballr-backend/issues/742).
 
+- [ ] Before merging the first change of this step, cut the pre-migration frontend release; production stays on it
+      until the switch ([SE-UUlm/snowballr#74](https://github.com/SE-UUlm/snowballr/issues/74))
 - [ ] Add `@se-uulm/snowballr-api-client` (exact version) and its `minimumReleaseAge` exclusion
 - [ ] Generated client in `client.ts`: `basePath` from `PUBLIC_REST_API_BASE_URL`, `credentials`, `fetchApi` from
       `getFetch()`
