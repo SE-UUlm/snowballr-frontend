@@ -27,6 +27,8 @@ and point to the canonical page.
 - wiki/Contributing.md — project layout; component conventions (composites vs primitives, shadcn/ui); skeletons;
   loading state on actions; user context (`getUserContext`, `triggerCurrentUserRefresh`); release procedure
 - wiki/Testing.md — unit / integration / e2e conventions, test data, mock API helpers, Playwright fixtures and POMs
+- docs/REST_MIGRATION_PLAN.md — gRPC-Web → REST migration: locked decisions and step checklist; read before changing
+  `src/lib/api/`, the API test helpers or the e2e backend
 
 ## Structure
 
