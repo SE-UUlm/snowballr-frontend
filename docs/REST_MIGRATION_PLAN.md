@@ -45,10 +45,6 @@ Domains (the 12 backend services, used as the per-domain unit of work in step 5)
 
 ---
 
-## Step 0: Document the plan
-
-- [x] Add this plan ([#828](https://github.com/SE-UUlm/snowballr-frontend/issues/828))
-
 ## Step 1: Integration tests mock the domain functions
 
 Today `mockApiCall` and `mockFailedApiCall` in `tests/setupTest.ts` are keyed on `ISnowballRClient` method names, and
