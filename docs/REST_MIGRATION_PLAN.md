@@ -47,14 +47,20 @@ Domains (the 12 backend services, used as the per-domain unit of work in step 5)
 
 ## Step 1: Integration tests mock the domain functions
 
-Today `mockApiCall` and `mockFailedApiCall` in `tests/setupTest.ts` are keyed on `ISnowballRClient` method names, and
-72 files under `tests/` import the gRPC packages.
+Tracked by [#831](https://github.com/SE-UUlm/snowballr-frontend/issues/831).
 
-- [ ] Add a typed helper that mocks a domain function (e.g. `mockApi(getProject, value)`) and one that makes it reject
-      with an `ApiError` of a given kind
-- [ ] Migrate the integration tests to it
-- [ ] Remove `mockApiCall`, `mockFailedApiCall` and the client mock from `tests/setupTest.ts`
-- [ ] Update wiki/Testing.md
+Today `mockApiCall`, `mockFailedApiCall` and `mockPendingApiCall` in `tests/setupTest.ts` are keyed on
+`ISnowballRClient` method names, and 72 files under `tests/` import the gRPC packages.
+
+- [ ] Add a typed helper that mocks a domain function (e.g. `mockApi(getProject, value)`), one that makes it reject
+      with an `ApiError` of a given kind, and a pending variant
+- [ ] Move the base mock in `tests/setupTest.ts` from the client methods to the domain functions, keeping its defaults
+- [ ] Migrate the integration tests and the route loader and model unit tests to it
+- [ ] Move the gRPC client mock into a helper used only by the API module unit tests (`tests/unit/api/`); they keep
+      testing the gRPC transport until step 5 moves each to a fake `fetch`
+- [ ] Remove `mockApiCall`, `mockFailedApiCall`, `mockPendingApiCall`, `getReturnValue`, `mockUnaryCall` and the
+      client mock from `tests/setupTest.ts`
+- [ ] Update wiki/Testing.md and `AGENTS.md`
 
 ## Step 2: E2E against the real backend
 
