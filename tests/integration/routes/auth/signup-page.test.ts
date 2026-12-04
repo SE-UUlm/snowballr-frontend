@@ -2,7 +2,8 @@ import { render, screen } from "@testing-library/svelte";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, test } from "vitest";
 import SignUpPage from "#routes/(auth)/signup/+page.svelte";
-import { mockFailedApiCall } from "#tests/setupTest.js";
+import { mockFailedApi } from "#tests/setupTest.js";
+import { register } from "#lib/api/auth.js";
 
 async function submitRegistration() {
     const user = userEvent.setup();
@@ -17,7 +18,7 @@ async function submitRegistration() {
 
 describe("Sign-up page", () => {
     test("When the email address is taken, then 'Email already Registered' is shown", async () => {
-        mockFailedApiCall("register", "email already in use", "ALREADY_EXISTS");
+        mockFailedApi(register, "already-exists", "email already in use");
 
         await submitRegistration();
 
@@ -25,7 +26,7 @@ describe("Sign-up page", () => {
     });
 
     test("When registering fails for another reason, then 'Registration Failed' is shown", async () => {
-        mockFailedApiCall("register", "backend down", "UNAVAILABLE");
+        mockFailedApi(register, "unavailable");
 
         await submitRegistration();
 

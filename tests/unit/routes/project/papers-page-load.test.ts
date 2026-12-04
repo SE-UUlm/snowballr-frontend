@@ -7,7 +7,10 @@ import {
     createProjectPaper,
     createUser,
 } from "#tests/model-builder.js";
-import { mockApiCall, mockFailedApiCall } from "#tests/setupTest.js";
+import { mockApi, mockFailedApi } from "#tests/setupTest.js";
+import { listProjectPapers } from "#lib/api/project-paper.js";
+import { getProjectMembers } from "#lib/api/project-member.js";
+import { listCriteria } from "#lib/api/criterion.js";
 
 type PapersPageData = Record<
     "loadingCriteria" | "loadingStages" | "loadingYears" | "loadingPublishers" | "loadingReviewers",
@@ -35,23 +38,23 @@ describe("Papers page loader", () => {
     const reviewer = createUser({ id: "u1" });
 
     beforeEach(() => {
-        mockApiCall("getAllCriteriaForProject", { criteria });
-        mockApiCall("getAllProjectPapersForProject", { projectPapers: [] });
-        mockApiCall("getProjectMembers", { members: [{ user: reviewer, role: MemberRole.ADMIN }] });
+        mockApi(listCriteria, criteria);
+        mockApi(listProjectPapers, []);
+        mockApi(getProjectMembers, [{ user: reviewer, role: MemberRole.ADMIN }]);
     });
 
     test("When the page loads, then the criteria, papers and members of the project are requested", async () => {
-        const getCriteriaCall = mockApiCall("getAllCriteriaForProject", { criteria });
-        const getPapersCall = mockApiCall("getAllProjectPapersForProject", { projectPapers: [] });
-        const getMembersCall = mockApiCall("getProjectMembers", { members: [] });
+        const getCriteriaCall = mockApi(listCriteria, criteria);
+        const getPapersCall = mockApi(listProjectPapers, []);
+        const getMembersCall = mockApi(getProjectMembers, []);
 
         const { data, depends } = loadPapersPage();
         await settle(data);
 
         expect(depends).toHaveBeenCalledExactlyOnceWith("data:getAllProjectPapersForProject");
-        expect(getCriteriaCall).toHaveBeenCalledExactlyOnceWith({ id: PROJECT_ID });
-        expect(getPapersCall).toHaveBeenCalledExactlyOnceWith({ id: PROJECT_ID });
-        expect(getMembersCall).toHaveBeenCalledExactlyOnceWith({ id: PROJECT_ID });
+        expect(getCriteriaCall).toHaveBeenCalledExactlyOnceWith(PROJECT_ID);
+        expect(getPapersCall).toHaveBeenCalledExactlyOnceWith(PROJECT_ID);
+        expect(getMembersCall).toHaveBeenCalledExactlyOnceWith(PROJECT_ID);
     });
 
     test("When the page loads, then the criteria and the users of the members are returned", async () => {
@@ -62,12 +65,10 @@ describe("Papers page loader", () => {
     });
 
     test("When a member has no user, then it is left out of the reviewers", async () => {
-        mockApiCall("getProjectMembers", {
-            members: [
-                { user: reviewer, role: MemberRole.ADMIN },
-                { user: undefined, role: MemberRole.DEFAULT },
-            ],
-        });
+        mockApi(getProjectMembers, [
+            { user: reviewer, role: MemberRole.ADMIN },
+            { user: undefined, role: MemberRole.DEFAULT },
+        ]);
 
         const { data } = loadPapersPage();
 
@@ -80,7 +81,7 @@ describe("Papers page loader", () => {
             createProjectPaper({ id: "b", stage: 0n, localId: "5" }),
             createProjectPaper({ id: "c", stage: 1n, localId: "2" }),
         ];
-        mockApiCall("getAllProjectPapersForProject", { projectPapers: papers });
+        mockApi(listProjectPapers, papers);
 
         const { data } = loadPapersPage();
 
@@ -97,13 +98,11 @@ describe("Papers page loader", () => {
     });
 
     test("When the papers load, then their distinct years and publishers are listed", async () => {
-        mockApiCall("getAllProjectPapersForProject", {
-            projectPapers: [
-                createProjectPaper({ paper: createPaper({ year: 2020, publisher: "ACM" }) }),
-                createProjectPaper({ paper: createPaper({ year: 2021, publisher: "ACM" }) }),
-                createProjectPaper({ paper: createPaper({ year: 2020, publisher: "IEEE" }) }),
-            ],
-        });
+        mockApi(listProjectPapers, [
+            createProjectPaper({ paper: createPaper({ year: 2020, publisher: "ACM" }) }),
+            createProjectPaper({ paper: createPaper({ year: 2021, publisher: "ACM" }) }),
+            createProjectPaper({ paper: createPaper({ year: 2020, publisher: "IEEE" }) }),
+        ]);
 
         const { data } = loadPapersPage();
 
@@ -112,7 +111,7 @@ describe("Papers page loader", () => {
     });
 
     test("When loading the papers fails, then only the stages, years and publishers fail to load", async () => {
-        mockFailedApiCall("getAllProjectPapersForProject", "backend down");
+        mockFailedApi(listProjectPapers);
 
         const { data } = loadPapersPage();
 
@@ -126,8 +125,8 @@ describe("Papers page loader", () => {
     });
 
     test("When loading the criteria or the members fails, then only that part fails to load", async () => {
-        mockFailedApiCall("getAllCriteriaForProject", "backend down");
-        mockFailedApiCall("getProjectMembers", "backend down");
+        mockFailedApi(listCriteria);
+        mockFailedApi(getProjectMembers);
 
         const { data } = loadPapersPage();
 

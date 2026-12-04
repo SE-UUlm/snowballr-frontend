@@ -7,7 +7,9 @@ import {
 import { Timestamp } from "@se-uulm/snowballr-grpc-client/google/protobuf/timestamp";
 import { load } from "#routes/project/[projectId]/dashboard/+page.js";
 import { createProject, createProjectPaper } from "#tests/model-builder.js";
-import { mockApiCall, mockFailedApiCall } from "#tests/setupTest.js";
+import { getDecisionStatisticsForStage, getProjectInformation } from "#lib/api/project.js";
+import { getPapersToReview } from "#lib/api/project-paper.js";
+import { mockApi, mockFailedApi } from "#tests/setupTest.js";
 
 interface DashboardData {
     openReviews: Promise<unknown[]>;
@@ -41,9 +43,9 @@ describe("Dashboard page loader", () => {
     beforeEach(() => {
         vi.useFakeTimers({ toFake: ["Date"] });
         vi.setSystemTime(new Date("2026-01-11T00:00:00Z"));
-        mockApiCall("getProjectInformation", information);
-        mockApiCall("getDecisionStatisticsForStage", statistics);
-        mockApiCall("getPapersToReviewForProject", { projectPapers: [] });
+        mockApi(getProjectInformation, information);
+        mockApi(getDecisionStatisticsForStage, statistics);
+        mockApi(getPapersToReview, []);
     });
 
     afterEach(() => {
@@ -51,17 +53,14 @@ describe("Dashboard page loader", () => {
     });
 
     test("When the dashboard loads, then the information and statistics of the current stage are requested", async () => {
-        const getInformationCall = mockApiCall("getProjectInformation", information);
-        const getStatisticsCall = mockApiCall("getDecisionStatisticsForStage", statistics);
+        const getInformationCall = mockApi(getProjectInformation, information);
+        const getStatisticsCall = mockApi(getDecisionStatisticsForStage, statistics);
 
         const { projectInformation } = await loadDashboard();
         await projectInformation;
 
-        expect(getInformationCall).toHaveBeenCalledExactlyOnceWith({ projectId: project.id });
-        expect(getStatisticsCall).toHaveBeenCalledExactlyOnceWith({
-            projectId: project.id,
-            stage: 1n,
-        });
+        expect(getInformationCall).toHaveBeenCalledExactlyOnceWith(project.id);
+        expect(getStatisticsCall).toHaveBeenCalledExactlyOnceWith(project.id, 1n);
     });
 
     test("When the dashboard loads, then the project information is computed from the information and statistics", async () => {
@@ -90,7 +89,7 @@ describe("Dashboard page loader", () => {
             createProjectPaper({ id: "b", stage: 0n, localId: "5" }),
             createProjectPaper({ id: "c", stage: 1n, localId: "10" }),
         ];
-        const getPapersCall = mockApiCall("getPapersToReviewForProject", { projectPapers: papers });
+        const getPapersCall = mockApi(getPapersToReview, papers);
 
         const { openReviews } = await loadDashboard();
 
@@ -101,11 +100,11 @@ describe("Dashboard page loader", () => {
                 showReviewStatus: true,
             })),
         );
-        expect(getPapersCall).toHaveBeenCalledExactlyOnceWith({ id: project.id });
+        expect(getPapersCall).toHaveBeenCalledExactlyOnceWith(project.id);
     });
 
     test("When the project has no creation date, then the missing start date is reported", async () => {
-        mockApiCall("getProjectInformation", { ...information, creationDate: undefined });
+        mockApi(getProjectInformation, { ...information, creationDate: undefined });
 
         const { projectInformation } = await loadDashboard();
 
@@ -113,7 +112,7 @@ describe("Dashboard page loader", () => {
     });
 
     test("When loading the project information fails, then only the project information fails to load", async () => {
-        mockFailedApiCall("getProjectInformation", "backend down");
+        mockFailedApi(getProjectInformation);
 
         const { projectInformation, stageProgress } = await loadDashboard();
 
@@ -122,7 +121,7 @@ describe("Dashboard page loader", () => {
     });
 
     test("When loading the statistics fails, then the information and the stage progress fail to load", async () => {
-        mockFailedApiCall("getDecisionStatisticsForStage", "backend down");
+        mockFailedApi(getDecisionStatisticsForStage);
 
         const { projectInformation, stageProgress } = await loadDashboard();
 
@@ -131,7 +130,7 @@ describe("Dashboard page loader", () => {
     });
 
     test("When loading the papers to review fails, then the open reviews fail to load", async () => {
-        mockFailedApiCall("getPapersToReviewForProject", "backend down");
+        mockFailedApi(getPapersToReview);
 
         const { openReviews } = await loadDashboard();
 

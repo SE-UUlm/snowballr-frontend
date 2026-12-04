@@ -7,7 +7,8 @@ import {
     type ProjectSettingDescriptor,
 } from "#lib/model/project-setting.js";
 import { createProject, createProjectSettings } from "#tests/model-builder.js";
-import { mockApiCall, mockFailedApiCall } from "#tests/setupTest.js";
+import { mockApi, mockFailedApi } from "#tests/setupTest.js";
+import { updateProjectSettings } from "#lib/api/project.js";
 import { toast } from "svelte-sonner";
 import { invalidate } from "$app/navigation";
 import { loadPrimedProject } from "#lib/model/cache/project-cache.js";
@@ -71,21 +72,18 @@ describe("commitProjectSetting", () => {
         vi.clearAllMocks();
     });
 
-    test("When a setting is committed, then updateProject is called with the value and the mask", async () => {
-        const updateProject = mockApiCall("updateProject", createProject());
+    test("When a setting is committed, then the project's settings are updated with its patch", async () => {
+        const updateCall = mockApi(updateProjectSettings, createProject());
 
         await commitProjectSetting(similarityThreshold, 0.65, PROJECT_ID);
 
-        expect(updateProject).toHaveBeenCalledTimes(1);
-        expect(updateProject).toHaveBeenCalledWith(
-            expect.objectContaining({
-                mask: { paths: ["project.settings.similarity_threshold"] },
-            }),
-        );
+        expect(updateCall).toHaveBeenCalledExactlyOnceWith(PROJECT_ID, {
+            similarityThreshold: 0.65,
+        });
     });
 
     test("When a setting is committed successfully, then no error is returned", async () => {
-        mockApiCall("updateProject", createProject());
+        mockApi(updateProjectSettings, createProject());
 
         const error = await commitProjectSetting(similarityThreshold, 0.65, PROJECT_ID);
 
@@ -93,7 +91,7 @@ describe("commitProjectSetting", () => {
     });
 
     test("When a setting is committed successfully, then a success toast is shown", async () => {
-        mockApiCall("updateProject", createProject());
+        mockApi(updateProjectSettings, createProject());
 
         await commitProjectSetting(similarityThreshold, 0.65, PROJECT_ID);
 
@@ -101,7 +99,7 @@ describe("commitProjectSetting", () => {
     });
 
     test("When the descriptor overrides the success message, then that message is shown", async () => {
-        mockApiCall("updateProject", createProject());
+        mockApi(updateProjectSettings, createProject());
 
         await commitProjectSetting(
             { ...similarityThreshold, successMessage: "Threshold saved." },
@@ -113,7 +111,7 @@ describe("commitProjectSetting", () => {
     });
 
     test("When the success toast is disabled, then no toast is shown", async () => {
-        mockApiCall("updateProject", createProject());
+        mockApi(updateProjectSettings, createProject());
 
         await commitProjectSetting(similarityThreshold, 0.65, PROJECT_ID, { toastSuccess: false });
 
@@ -121,7 +119,7 @@ describe("commitProjectSetting", () => {
     });
 
     test("When the update fails, then an action error naming the action is returned", async () => {
-        mockFailedApiCall("updateProject");
+        mockFailedApi(updateProjectSettings);
 
         const error = await commitProjectSetting(similarityThreshold, 0.65, PROJECT_ID);
 
@@ -130,7 +128,7 @@ describe("commitProjectSetting", () => {
     });
 
     test("When the update fails, then no success toast is shown", async () => {
-        mockFailedApiCall("updateProject");
+        mockFailedApi(updateProjectSettings);
 
         await commitProjectSetting(similarityThreshold, 0.65, PROJECT_ID);
 
@@ -138,7 +136,7 @@ describe("commitProjectSetting", () => {
     });
 
     test("When a setting is committed successfully, then the loaded project is invalidated", async () => {
-        mockApiCall("updateProject", createProject());
+        mockApi(updateProjectSettings, createProject());
 
         await commitProjectSetting(similarityThreshold, 0.65, PROJECT_ID);
 
@@ -150,7 +148,7 @@ describe("commitProjectSetting", () => {
             id: PROJECT_ID,
             settings: createProjectSettings({ similarityThreshold: 0.65 }),
         });
-        mockApiCall("updateProject", updatedProject);
+        mockApi(updateProjectSettings, updatedProject);
         // Simulate the project layout's load function, which is rerun by the invalidation
         const fetchProject = vi.fn();
         let loadingProject: Promise<Project> | undefined;
@@ -169,7 +167,7 @@ describe("commitProjectSetting", () => {
 
     test("When refreshing the project fails, then the committed setting is still reported as saved", async () => {
         const consoleError = vi.spyOn(console, "error").mockImplementation(() => {});
-        mockApiCall("updateProject", createProject());
+        mockApi(updateProjectSettings, createProject());
         vi.mocked(invalidate).mockRejectedValueOnce(new Error("Invalidation failed"));
 
         const error = await commitProjectSetting(similarityThreshold, 0.65, PROJECT_ID);
@@ -180,15 +178,15 @@ describe("commitProjectSetting", () => {
     });
 
     test("When the update fails, then the loaded project is not invalidated", async () => {
-        mockFailedApiCall("updateProject");
+        mockFailedApi(updateProjectSettings);
 
         await commitProjectSetting(similarityThreshold, 0.65, PROJECT_ID);
 
         expect(invalidate).not.toHaveBeenCalled();
     });
 
-    test("When an enum setting is committed, then it is sent as its numeric value", async () => {
-        const updateProject = mockApiCall("updateProject", createProject());
+    test("When an enum setting is committed, then its enum value is in the patch", async () => {
+        const updateCall = mockApi(updateProjectSettings, createProject());
         const snowballingType: ProjectSettingDescriptor<SnowballingType> = {
             read: (project) => project.settings?.snowballingType ?? SnowballingType.UNSPECIFIED,
             toPatch: (value) => ({ snowballingType: value }),
@@ -197,36 +195,35 @@ describe("commitProjectSetting", () => {
 
         await commitProjectSetting(snowballingType, SnowballingType.FORWARD, PROJECT_ID);
 
-        expect(updateProject).toHaveBeenCalledWith(
-            expect.objectContaining({
-                mask: { paths: ["project.settings.snowballing_type"] },
-            }),
-        );
+        expect(updateCall).toHaveBeenCalledExactlyOnceWith(PROJECT_ID, {
+            snowballingType: SnowballingType.FORWARD,
+        });
     });
 });
 
 describe("Descriptors", () => {
     // The descriptors above are fixtures that mirror the real ones. These tests use the descriptors
-    // the settings sections actually ship, and pin for each of them: which mask path it sends, that
-    // `read` and `toPatch` agree on the same field (by reading the value back out of the message
-    // that goes on the wire), and what it falls back to when the project defines nothing.
+    // the settings sections actually ship, and pin for each of them: which patch it sends, that
+    // `read` and `toPatch` agree on the same field (by reading the value back out of a project with
+    // the patch applied), and what it falls back to when the project defines nothing. How a patch
+    // goes on the wire is tested with `updateProjectSettings` in tests/unit/api/project.test.ts.
 
     beforeEach(() => {
         vi.clearAllMocks();
     });
 
-    /** Commits a value through a descriptor and returns the update request sent to the backend. */
-    async function committedRequest<T>(descriptor: ProjectSettingDescriptor<T>, value: T) {
-        const updateProject = mockApiCall("updateProject", createProject());
+    /** Commits a value through a descriptor and returns the patch and a project it is applied to. */
+    async function committedPatch<T>(descriptor: ProjectSettingDescriptor<T>, value: T) {
+        const updateCall = mockApi(updateProjectSettings, createProject());
         await commitProjectSetting(descriptor, value, PROJECT_ID, { toastSuccess: false });
-        const [request] = updateProject.mock.calls[0];
-        return { project: request.project ?? Project.create(), mask: request.mask };
+        const [, patch] = updateCall.mock.calls[0];
+        return { patch, project: Project.create({ settings: patch }) };
     }
 
     test("When the similarity threshold is committed, then it targets similarity_threshold", async () => {
-        const { project, mask } = await committedRequest(similarityThresholdSetting, 0.8);
+        const { patch, project } = await committedPatch(similarityThresholdSetting, 0.8);
 
-        expect(mask?.paths).toEqual(["project.settings.similarity_threshold"]);
+        expect(patch).toEqual({ similarityThreshold: 0.8 });
         expect(similarityThresholdSetting.read(project)).toBe(0.8);
     });
 
@@ -235,9 +232,9 @@ describe("Descriptors", () => {
     });
 
     test("When the number of reviewers is committed, then it targets number_of_reviewers", async () => {
-        const { project, mask } = await committedRequest(numberOfReviewersSetting, 4);
+        const { patch, project } = await committedPatch(numberOfReviewersSetting, 4);
 
-        expect(mask?.paths).toEqual(["project.settings.decision_matrix.number_of_reviewers"]);
+        expect(patch).toEqual({ decisionMatrix: { numberOfReviewers: 4 } });
         expect(numberOfReviewersSetting.read(project)).toBe(4);
     });
 
@@ -246,12 +243,12 @@ describe("Descriptors", () => {
     });
 
     test("When the snowballing type is committed, then it targets snowballing_type", async () => {
-        const { project, mask } = await committedRequest(
+        const { patch, project } = await committedPatch(
             snowballingTypeSetting,
             String(SnowballingType.FORWARD),
         );
 
-        expect(mask?.paths).toEqual(["project.settings.snowballing_type"]);
+        expect(patch).toEqual({ snowballingType: SnowballingType.FORWARD });
         expect(snowballingTypeSetting.read(project)).toBe(String(SnowballingType.FORWARD));
     });
 
@@ -262,9 +259,9 @@ describe("Descriptors", () => {
     });
 
     test("When maybe as decision is committed, then it targets review_maybe_allowed", async () => {
-        const { project, mask } = await committedRequest(maybeAsDecisionSetting, true);
+        const { patch, project } = await committedPatch(maybeAsDecisionSetting, true);
 
-        expect(mask?.paths).toEqual(["project.settings.review_maybe_allowed"]);
+        expect(patch).toEqual({ reviewMaybeAllowed: true });
         expect(maybeAsDecisionSetting.read(project)).toBe(true);
     });
 

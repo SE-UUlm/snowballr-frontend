@@ -1,10 +1,11 @@
-import { describe, expect, test } from "vitest";
+import { describe, expect, test, vi } from "vitest";
 import {
     PaperDecision,
     Project,
     Project_Information,
     Project_Information_DecisionStatistics,
     ProjectStatus,
+    SnowballingType,
 } from "@se-uulm/snowballr-grpc-client/project";
 import { ApiError } from "#lib/api/errors.js";
 import {
@@ -22,14 +23,17 @@ import {
     updateProjectSettings,
 } from "#lib/api/project.js";
 import { createProject as buildProject } from "#tests/model-builder.js";
-import { mockApiCall, mockFailedApiCall } from "#tests/setupTest.js";
+import { mockClientCall, mockFailedClientCall } from "#tests/unit/api/grpc-client-mock.js";
+
+vi.mock("#lib/api/client.js", () => import("#tests/unit/api/grpc-client-mock.js"));
+vi.unmock("#lib/api/project.js");
 
 const PROJECT_ID = "project-1";
 
 describe("getProject", () => {
     test("When a project is loaded, then the project with that ID is requested and returned", async () => {
         const project = buildProject({ id: PROJECT_ID });
-        const getProjectByIdCall = mockApiCall("getProjectById", project);
+        const getProjectByIdCall = mockClientCall("getProjectById", project);
 
         await expect(getProject(PROJECT_ID)).resolves.toEqual(project);
         expect(getProjectByIdCall).toHaveBeenCalledWith({ id: PROJECT_ID });
@@ -39,7 +43,7 @@ describe("getProject", () => {
 describe("listProjectsForUser", () => {
     test("When the projects of a user are loaded, then they are returned", async () => {
         const projects = [buildProject({ id: "1" }), buildProject({ id: "2" })];
-        const getAllProjectsCall = mockApiCall("getAllProjectsForUser", { projects });
+        const getAllProjectsCall = mockClientCall("getAllProjectsForUser", { projects });
 
         await expect(listProjectsForUser("user-1")).resolves.toEqual(projects);
         expect(getAllProjectsCall).toHaveBeenCalledWith({ id: "user-1" });
@@ -49,7 +53,9 @@ describe("listProjectsForUser", () => {
 describe("listArchivedProjectsForUser", () => {
     test("When the archived projects of a user are loaded, then they are returned", async () => {
         const projects = [buildProject({ id: "1" })];
-        const getArchivedProjectsCall = mockApiCall("getAllArchivedProjectsForUser", { projects });
+        const getArchivedProjectsCall = mockClientCall("getAllArchivedProjectsForUser", {
+            projects,
+        });
 
         await expect(listArchivedProjectsForUser("user-1")).resolves.toEqual(projects);
         expect(getArchivedProjectsCall).toHaveBeenCalledWith({ id: "user-1" });
@@ -59,7 +65,7 @@ describe("listArchivedProjectsForUser", () => {
 describe("getProjectInformation", () => {
     test("When the information is loaded, then it is requested by project ID and returned", async () => {
         const information = Project_Information.create({ projectProgress: 0.3 });
-        const getInformationCall = mockApiCall("getProjectInformation", information);
+        const getInformationCall = mockClientCall("getProjectInformation", information);
 
         await expect(getProjectInformation(PROJECT_ID)).resolves.toEqual(information);
         expect(getInformationCall).toHaveBeenCalledWith({ projectId: PROJECT_ID });
@@ -71,7 +77,7 @@ describe("getDecisionStatisticsForStage", () => {
         const statistics = Project_Information_DecisionStatistics.create({
             statistics: [{ decision: PaperDecision.ACCEPTED, count: 3n }],
         });
-        const getStatisticsCall = mockApiCall("getDecisionStatisticsForStage", statistics);
+        const getStatisticsCall = mockClientCall("getDecisionStatisticsForStage", statistics);
 
         await expect(getDecisionStatisticsForStage(PROJECT_ID, 2n)).resolves.toEqual(statistics);
         expect(getStatisticsCall).toHaveBeenCalledWith({ projectId: PROJECT_ID, stage: 2n });
@@ -81,7 +87,7 @@ describe("getDecisionStatisticsForStage", () => {
 describe("createProject", () => {
     test("When a project is created, then its name is sent and the created project returned", async () => {
         const project = buildProject({ id: PROJECT_ID, name: "Demo" });
-        const createProjectCall = mockApiCall("createProject", project);
+        const createProjectCall = mockClientCall("createProject", project);
 
         await expect(createProject("Demo")).resolves.toEqual(project);
         expect(createProjectCall).toHaveBeenCalledWith({ name: "Demo" });
@@ -90,7 +96,7 @@ describe("createProject", () => {
 
 describe("deleteProject", () => {
     test("When a project is deleted, then its ID is sent", async () => {
-        const softDeleteCall = mockApiCall("softDeleteProject", {});
+        const softDeleteCall = mockClientCall("softDeleteProject", {});
 
         await expect(deleteProject(PROJECT_ID)).resolves.toBeUndefined();
         expect(softDeleteCall).toHaveBeenCalledWith({ id: PROJECT_ID });
@@ -100,7 +106,7 @@ describe("deleteProject", () => {
 describe("renameProject", () => {
     test("When a project is renamed, then only the name is masked", async () => {
         const renamedProject = buildProject({ id: PROJECT_ID, name: "New Name" });
-        const updateProjectCall = mockApiCall("updateProject", renamedProject);
+        const updateProjectCall = mockClientCall("updateProject", renamedProject);
 
         await expect(renameProject(PROJECT_ID, "New Name")).resolves.toEqual(renamedProject);
         expect(updateProjectCall).toHaveBeenCalledExactlyOnceWith({
@@ -114,7 +120,7 @@ describe("setProjectStatus", () => {
     test.each([ProjectStatus.ARCHIVED, ProjectStatus.ACTIVE])(
         "When the status is set to %s, then only the status is masked",
         async (status) => {
-            const updateProjectCall = mockApiCall("updateProject", buildProject({ status }));
+            const updateProjectCall = mockClientCall("updateProject", buildProject({ status }));
 
             await setProjectStatus(PROJECT_ID, status);
 
@@ -130,7 +136,7 @@ describe("setProjectFetchers", () => {
     test("When the fetchers are set, then only the fetchers map is masked", async () => {
         const fetchers = { test: { options: { limit: "10" } } };
         const updatedProject = buildProject({ id: PROJECT_ID });
-        const updateProjectCall = mockApiCall("updateProject", updatedProject);
+        const updateProjectCall = mockClientCall("updateProject", updatedProject);
 
         await expect(setProjectFetchers(PROJECT_ID, fetchers)).resolves.toEqual(updatedProject);
         expect(updateProjectCall).toHaveBeenCalledExactlyOnceWith({
@@ -142,7 +148,7 @@ describe("setProjectFetchers", () => {
 
 describe("updateProjectSettings", () => {
     test("When a setting is updated, then the value is sent and only that setting is masked", async () => {
-        const updateProjectCall = mockApiCall("updateProject", buildProject());
+        const updateProjectCall = mockClientCall("updateProject", buildProject());
 
         await updateProjectSettings(PROJECT_ID, { similarityThreshold: 0.65 });
 
@@ -153,7 +159,7 @@ describe("updateProjectSettings", () => {
     });
 
     test("When a nested setting is updated, then the masked path is nested and in snake_case", async () => {
-        const updateProjectCall = mockApiCall("updateProject", buildProject());
+        const updateProjectCall = mockClientCall("updateProject", buildProject());
 
         await updateProjectSettings(PROJECT_ID, { decisionMatrix: { numberOfReviewers: 3 } });
 
@@ -163,6 +169,31 @@ describe("updateProjectSettings", () => {
                 settings: { decisionMatrix: { numberOfReviewers: 3 } },
             }),
             mask: { paths: ["project.settings.decision_matrix.number_of_reviewers"] },
+        });
+    });
+
+    test("When an enum setting is updated, then the enum value is sent and masked", async () => {
+        const updateProjectCall = mockClientCall("updateProject", buildProject());
+
+        await updateProjectSettings(PROJECT_ID, { snowballingType: SnowballingType.FORWARD });
+
+        expect(updateProjectCall).toHaveBeenCalledExactlyOnceWith({
+            project: Project.create({
+                id: PROJECT_ID,
+                settings: { snowballingType: SnowballingType.FORWARD },
+            }),
+            mask: { paths: ["project.settings.snowballing_type"] },
+        });
+    });
+
+    test("When a boolean setting is turned off, then false is sent and the setting is still masked", async () => {
+        const updateProjectCall = mockClientCall("updateProject", buildProject());
+
+        await updateProjectSettings(PROJECT_ID, { reviewMaybeAllowed: false });
+
+        expect(updateProjectCall).toHaveBeenCalledExactlyOnceWith({
+            project: Project.create({ id: PROJECT_ID, settings: { reviewMaybeAllowed: false } }),
+            mask: { paths: ["project.settings.review_maybe_allowed"] },
         });
     });
 });
@@ -203,7 +234,7 @@ describe("project calls", () => {
             () => updateProjectSettings(PROJECT_ID, { similarityThreshold: 0.5 }),
         ],
     ] as const)("When %s fails, then it rejects with an ApiError", async (_, method, run) => {
-        mockFailedApiCall(method, "backend down");
+        mockFailedClientCall(method, "backend down");
 
         await expect(run()).rejects.toBeInstanceOf(ApiError);
     });

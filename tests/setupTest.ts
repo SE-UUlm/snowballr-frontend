@@ -1,31 +1,18 @@
 /* Test setup file, inspired by https://github.com/wd-David/svelte-component-test-recipes?tab=readme-ov-file#setuptestts */
 import * as matchers from "@testing-library/jest-dom/matchers";
-import { beforeEach, expect, type Mock, type MockInstance, vi } from "vitest";
+import { beforeEach, expect, type Mock, vi } from "vitest";
 import * as environment from "$app/env";
 import * as navigation from "$app/navigation";
 import {
-    createCriterion,
     createPaper,
     createProject,
     createProjectPaper,
     createReview,
     createUser,
 } from "#tests/model-builder.js";
-import {
-    Criteria,
-    Members,
-    Papers,
-    ProjectPapers,
-    Projects,
-    Reviews,
-    Users,
-} from "#tests/example-data.js";
-import type { ISnowballRClient } from "@se-uulm/snowballr-grpc-client/main.client";
-import { RpcError, type RpcStatus, type UnaryCall } from "@protobuf-ts/runtime-rpc";
-import type { GrpcStatusCode } from "@protobuf-ts/grpcweb-transport";
-import { PaperDecision } from "@se-uulm/snowballr-grpc-client/project";
-import { AuthenticationStatus } from "@se-uulm/snowballr-grpc-client/authentication";
-import { client } from "#lib/api/client.js";
+import { Criteria, Members, Papers, ProjectPapers, Projects, Users } from "#tests/example-data.js";
+import { AuthenticationStatus, PaperDecision } from "#lib/api/types.js";
+import { ApiError, type ApiErrorKind } from "#lib/api/errors.js";
 import ResizeObserver from "resize-observer-polyfill";
 
 type PublicEnvironment = typeof import("$app/env/public");
@@ -81,7 +68,9 @@ vi.mock(
     "$app/env/public",
     (): PublicEnvironment => ({
         PUBLIC_IS_DEV_MODE: undefined,
-        PUBLIC_API_BASE_URL: "",
+        // The real domain modules load the gRPC client, which needs a base URL. No request reaches it,
+        // because the domain functions are mocked below.
+        PUBLIC_API_BASE_URL: "http://backend.invalid",
         PUBLIC_CREDENTIAL_POLICY: undefined,
     }),
 );
@@ -117,267 +106,200 @@ global.URL.revokeObjectURL = vi.fn();
 // Use the ResizeObserver polyfill for tests
 global.ResizeObserver = ResizeObserver;
 
-// Utility types for mocking of gRPC API
-
-/**
- * Mock of the {@link UnaryCall}.
- *
- * Only mocks the `response` and `status` properties and ignores other properties of the
- * `UnaryCall`. `call` from `#lib/api/grpc.js` awaits both. Build it with {@link mockUnaryCall}.
- */
-interface MockUnaryCall<T> {
-    response: Promise<T>;
-    status: Promise<RpcStatus>;
-}
-
-/**
- * Builds a {@link MockUnaryCall} whose status settles like the transport's: `OK` once the response
- * resolves, and with the same error if it rejects.
- *
- * @param response - The response the call resolves or rejects with
- * @returns The mocked call
- */
-export function mockUnaryCall<T>(response: Promise<T>): MockUnaryCall<T> {
-    const status = response.then((): RpcStatus => ({ code: "OK", detail: "OK" }));
-    // Like the transport, a status nobody awaits must not cause an unhandled rejection.
-    status.catch(() => {});
-    return { response, status };
-}
-
-/**
- * Take the SnowballRClient interface and return a new "interface" type.
- * In the new type each api function returns a {@link MockUnaryCall} instead of `UnaryCall`
- */
-type MockReturnType<T> = {
-    // eslint-disable-next-line @typescript-eslint/no-unused-vars
-    [K in keyof T]: T[K] extends (...args: infer A) => UnaryCall<infer _I, infer R>
-        ? Mock<(...args: A) => MockUnaryCall<R>>
-        : T[K];
-};
-type MockApi = MockReturnType<ISnowballRClient>;
-
-type InferPromiseType<T> = T extends Promise<infer U> ? U : never;
-/**
- * Infers the return type of an API call by inferring the type of the response promise of the {@link UnaryCall}.
- *
- * @example
- * ```ts
- * type ReturnType = InferApiReturnType<"getAllUsers">;
- * // ReturnType is now { users: User[]; }
- * // as "getAllUsers" returns `UnaryCall<..., { users: User[] }>`
- * ```
- */
-type InferApiCallReturnType<T extends keyof ISnowballRClient> = InferPromiseType<
-    ReturnType<ISnowballRClient[T]>["response"]
->;
-
-/**
- * Mocks a backend API call.
- *
- * @example
- * ```ts
- * // Mock returning of constant values
- * getAllUsers: mock(Object.values(Users)),
- *
- * // Mock returning of dynamic values
- * getUserById: mock(({ id }) => createUser({ id })),
- * ```
- *
- * @param fn - Either a function that takes an argument and returns a value or a constant value that is returned
- * @returns A mocked backend API call
- */
-function mock<T, R>(fn: ((arg: T) => R) | R): Mock<(input: T) => MockUnaryCall<R>> {
-    return vi.fn((input: T) => {
-        if (typeof fn === "function") {
-            return mockUnaryCall(Promise.resolve((fn as (arg: T) => R)(input)));
-        } else {
-            return mockUnaryCall(Promise.resolve(fn));
-        }
-    });
-}
-
-/**
- * Get the returned value of a mock backend API call.
- *
- * @param fn - The mocked function
- * @returns The returned value of this mocked backend function
- */
-export async function getReturnValue<T>(fn: MockInstance): Promise<T> {
-    return (await fn.mock.results[0].value.response) as T;
-}
-
-// Mock the backend API.
+// Mocking of the backend API
 //
-// Here we mock the backend API calls that are used in the application for the integration tests.
-// Note: This is only a base mock, you can and mostly should override this mock in your tests according to your needs.
-// For example, you can mock the backend API to return an error or to return a specific response.
-// It is not necessary to mock all the API calls, only the ones that are used in the test.
-// See `invite-users-dialog.test.ts` for an example of how to override the mock.
-// The mock replaces the generated client underneath the API layer, so the domain functions in
-// `#lib/api/` run for real in tests.
-vi.mock("#lib/api/client.js", () => {
-    const mockBackend: { client: MockApi } = {
-        client: {
-            getAvailableFetchers: mock({
-                fetchers: [],
-            }),
-            register: vi.fn(),
-            verifyEmail: vi.fn(),
-            login: vi.fn(),
-            logout: vi.fn(),
-            getAuthenticationStatus: mock({
-                authenticationStatus: AuthenticationStatus.AUTHENTICATED,
-            }),
-            renewSession: vi.fn(),
-            requestPasswordReset: vi.fn(),
-            resetPassword: vi.fn(),
-            changePassword: vi.fn(),
-            getAllUsers: mock({ users: Object.values(Users) }),
-            getCurrentUser: mock(Users.johnDoe),
-            getUserById: mock(({ id }) => createUser({ id })),
-            getUserByEmail: mock(({ email }) => createUser({ email })),
-            updateUser: vi.fn(),
-            softDeleteUser: vi.fn(),
-            softUndeleteUser: vi.fn(),
-            getAllPapersToReview: mock({
-                projectPapers: Object.values(ProjectPapers).filter((paper) =>
-                    [PaperDecision.UNREVIEWED, PaperDecision.IN_REVIEW].includes(paper.decision),
-                ),
-            }),
-            getPapersToReviewForProject: mock({
-                projectPapers: Object.values(ProjectPapers).filter((paper) =>
-                    [PaperDecision.UNREVIEWED, PaperDecision.IN_REVIEW].includes(paper.decision),
-                ),
-            }),
-            getUserSettings: vi.fn(),
-            updateUserSettings: vi.fn(),
-            getReadingList: mock({ papers: Object.values(Papers) }),
-            isPaperOnReadingList: mock({ value: false }),
-            addPaperToReadingList: vi.fn(),
-            removePaperFromReadingList: vi.fn(),
-            inviteUserToProject: vi.fn(),
-            acceptProjectInvitation: vi.fn(),
-            getPendingInvitationsForProject: mock({ users: [Object.values(Users).at(0)!] }),
-            getProjectMembers: mock({ members: Object.values(Members) }),
-            removeProjectMember: vi.fn(),
-            getAllProjects: mock({ projects: Object.values(Projects) }),
-            getAllDeletedProjects: mock({ projects: [] }),
-            getAllDeletedProjectsForUser: mock({ projects: [] }),
-            getAllArchivedProjects: mock({ projects: [Object.values(Projects).at(-1)!] }),
-            getAllProjectsForUser: mock({ projects: Object.values(Projects) }),
-            getAllArchivedProjectsForUser: mock({ projects: [Object.values(Projects).at(-1)!] }),
-            createProject: vi.fn(),
-            getProjectById: mock(({ id }) => createProject({ id })),
-            updateProject: vi.fn(),
-            exportProject: vi.fn(),
-            softDeleteProject: vi.fn(),
-            softUndeleteProject: vi.fn(),
-            getProjectInformation: vi.fn(),
-            getDecisionStatisticsForStage: vi.fn(),
-            getCriterionById: mock(({ id }) => createCriterion({ id })),
-            getAllCriteriaForProject: mock({ criteria: Object.values(Criteria) }),
-            createCriterion: vi.fn(),
-            updateCriterion: vi.fn(),
-            deleteCriterion: vi.fn(),
-            getProjectPaperById: mock(({ id }) => createProjectPaper({ id })),
-            getProjectPaperByRelativeId: vi.fn(),
-            getAllProjectPapersForProject: mock({ projectPapers: Object.values(ProjectPapers) }),
-            addPaperToProject: vi.fn(),
-            updateProjectPaper: vi.fn(),
-            removePaperFromProject: vi.fn(),
-            getReviewById: mock(({ id }) => createReview({ id })),
-            getAllReviewsForProjectPaper: mock({ reviews: Object.values(Reviews) }),
-            createReview: mock(({ decision, selectedCriteriaIds }) =>
-                createReview({ decision, selectedCriteriaIds }),
-            ),
-            updateReview: vi.fn(),
-            deleteReview: vi.fn(),
-            getPaperById: mock(({ id }) => createPaper({ id })),
-            createPaper: vi.fn(),
-            updatePaper: vi.fn(),
-            getForwardReferencedPapers: mock({ papers: Object.values(Papers).slice(0, 3) }),
-            getBackwardReferencedPapers: mock({ papers: Object.values(Papers).slice(0, 3) }),
-            getPaperPdf: vi.fn(),
-            setPaperPdf: vi.fn(),
-            updateProjectMemberRole: vi.fn(),
-            getNextPaper: mock(({ id }) => createProjectPaper({ id })),
-            getNextPaperToReview: mock(({ id }) => createProjectPaper({ id })),
-            getPreviousPaper: mock(({ id }) => createProjectPaper({ id })),
-            getInviteCandidates: vi.fn(),
-            getAvailableExportFormats: mock({ formats: ["JSON", "XML", "CSV"] }),
-            searchLocalProjectPaperCandidates: vi.fn(),
-            searchFetcherProjectPaperCandidates: vi.fn(),
-        },
-    };
-    return mockBackend;
-});
+// Tests mock the domain functions in `#lib/api/`, never the transport underneath, so that a domain
+// module can switch from gRPC to REST without touching any test that uses it. Only the unit tests of
+// the domain modules themselves mock the gRPC client (see `tests/unit/api/grpc-client-mock.ts`).
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type ApiFunction = (...args: any[]) => Promise<unknown>;
+
+/** Default results of a domain module's functions, keyed by function name. */
+type ApiDefaults<M> = {
+    [K in keyof M]?: M[K] extends (...args: infer A) => Promise<infer R>
+        ? (...args: A) => R
+        : never;
+};
 
 /**
- * Mocks an API call to return a specific value.
+ * Replaces every async function of a domain module with a mock. A function with a default returns
+ * it, every other one rejects with an {@link ApiError} of kind `"unknown"`, like a backend call
+ * nobody expected. The module's other exports, e.g. `emptyProject`, stay real.
  *
- * @param methodName - The name of the method to mock
- * @param value - The value to return
- * @returns A mock instance of the API call
+ * @param module - The real domain module
+ * @param defaults - The results of the functions that should succeed by default
+ * @returns The mocked module
  */
-export function mockApiCall<T extends keyof ISnowballRClient, R extends InferApiCallReturnType<T>>(
-    methodName: T,
-    value: R,
-): MockInstance<ISnowballRClient[T]> {
-    const apiCallToMock = (client[methodName] as Mock).mockClear();
+function mockApiModule<M extends object>(module: M, defaults: ApiDefaults<M> = {}): M {
+    const mocked: Record<string, unknown> = { ...(module as Record<string, unknown>) };
+    for (const [name, value] of Object.entries(module as Record<string, unknown>)) {
+        if (Object.prototype.toString.call(value) !== "[object AsyncFunction]") {
+            continue;
+        }
+        const result = (defaults as Record<string, ((...args: unknown[]) => unknown) | undefined>)[
+            name
+        ];
+        mocked[name] = vi.fn(async (...args: unknown[]) => {
+            if (result === undefined) {
+                throw new ApiError("unknown", `${name} is not mocked`);
+            }
+            return result(...args);
+        });
+    }
+    return mocked as M;
+}
 
-    return apiCallToMock.mockImplementation(function () {
-        return mockUnaryCall(Promise.resolve(value));
-    });
+// The base mock of the backend API. Override it in your tests with `mockApi`, `mockFailedApi` and
+// `mockPendingApi`; only the defaults that many tests rely on live here.
+vi.mock("#lib/api/auth.js", async (importOriginal) =>
+    mockApiModule(await importOriginal<typeof import("#lib/api/auth.js")>(), {
+        getAuthenticationStatus: () => AuthenticationStatus.AUTHENTICATED,
+    }),
+);
+vi.mock("#lib/api/user.js", async (importOriginal) =>
+    mockApiModule(await importOriginal<typeof import("#lib/api/user.js")>(), {
+        getCurrentUser: () => Users.johnDoe,
+        getUserById: (userId) => createUser({ id: userId }),
+    }),
+);
+vi.mock("#lib/api/project.js", async (importOriginal) =>
+    mockApiModule(await importOriginal<typeof import("#lib/api/project.js")>(), {
+        getProject: (projectId) => createProject({ id: projectId }),
+        listProjectsForUser: () => Object.values(Projects),
+        listArchivedProjectsForUser: () => [Object.values(Projects).at(-1)!],
+    }),
+);
+vi.mock("#lib/api/paper.js", async (importOriginal) =>
+    mockApiModule(await importOriginal<typeof import("#lib/api/paper.js")>(), {
+        getPaper: (paperId) => createPaper({ id: paperId }),
+        getForwardReferencedPapers: () => Object.values(Papers).slice(0, 3),
+        getBackwardReferencedPapers: () => Object.values(Papers).slice(0, 3),
+    }),
+);
+vi.mock("#lib/api/review.js", async (importOriginal) =>
+    mockApiModule(await importOriginal<typeof import("#lib/api/review.js")>(), {
+        createReview: (_projectPaperId, decision, selectedCriteriaIds) =>
+            createReview({ decision, selectedCriteriaIds }),
+    }),
+);
+vi.mock("#lib/api/criterion.js", async (importOriginal) =>
+    mockApiModule(await importOriginal<typeof import("#lib/api/criterion.js")>(), {
+        listCriteria: () => Object.values(Criteria),
+    }),
+);
+vi.mock("#lib/api/project-paper.js", async (importOriginal) =>
+    mockApiModule(await importOriginal<typeof import("#lib/api/project-paper.js")>(), {
+        listProjectPapers: () => Object.values(ProjectPapers),
+        getNextPaper: (projectPaperId) => createProjectPaper({ id: projectPaperId }),
+        getPreviousPaper: (projectPaperId) => createProjectPaper({ id: projectPaperId }),
+        getNextPaperToReview: (projectPaperId) => createProjectPaper({ id: projectPaperId }),
+        getPapersToReview: () =>
+            Object.values(ProjectPapers).filter((paper) =>
+                [PaperDecision.UNREVIEWED, PaperDecision.IN_REVIEW].includes(paper.decision),
+            ),
+    }),
+);
+vi.mock("#lib/api/project-member.js", async (importOriginal) =>
+    mockApiModule(await importOriginal<typeof import("#lib/api/project-member.js")>(), {
+        getProjectMembers: () => Object.values(Members),
+    }),
+);
+vi.mock("#lib/api/invitation.js", async (importOriginal) =>
+    mockApiModule(await importOriginal<typeof import("#lib/api/invitation.js")>(), {
+        getPendingInvitations: () => [Object.values(Users).at(0)!],
+    }),
+);
+vi.mock("#lib/api/reading-list.js", async (importOriginal) =>
+    mockApiModule(await importOriginal<typeof import("#lib/api/reading-list.js")>(), {
+        getReadingList: () => Object.values(Papers),
+        isPaperOnReadingList: () => false,
+    }),
+);
+vi.mock("#lib/api/fetcher.js", async (importOriginal) =>
+    mockApiModule(await importOriginal<typeof import("#lib/api/fetcher.js")>(), {
+        getAvailableFetchers: () => [],
+    }),
+);
+vi.mock("#lib/api/export.js", async (importOriginal) =>
+    mockApiModule(await importOriginal<typeof import("#lib/api/export.js")>(), {
+        getAvailableExportFormats: () => ["JSON", "XML", "CSV"],
+    }),
+);
+
+/**
+ * Resets the mock behind a domain function, which the base mock above put there, including results
+ * queued with e.g. `mockResolvedValueOnce`, and lets
+ * `configure` set its new behaviour. Vitest's mock types don't resolve for a generic function, so
+ * `configure` gets the mock loosely typed; the helpers below type their arguments instead.
+ *
+ * @param fn - The domain function, as imported from its module
+ * @param configure - Sets the behaviour of the reset mock
+ * @returns The same function, typed as the mock it is
+ */
+function remock<F extends ApiFunction>(
+    fn: F,
+    configure: (mock: Mock<ApiFunction>) => void,
+): Mock<F> {
+    configure((fn as unknown as Mock<ApiFunction>).mockReset());
+    return fn as unknown as Mock<F>;
 }
 
 /**
- * Mocks an API call to return an error.
+ * Mocks a domain function of `#lib/api/` to resolve with a specific value.
+ *
+ * @example
+ * ```ts
+ * import { getProject } from "#lib/api/project.js";
+ *
+ * const getProjectCall = mockApi(getProject, createProject({ id: "project-1" }));
+ * ```
+ *
+ * @param fn - The domain function to mock, as imported from its module
+ * @param value - The value to resolve with
+ * @returns The mocked function
+ */
+export function mockApi<F extends ApiFunction>(fn: F, value: Awaited<ReturnType<F>>): Mock<F> {
+    return remock(fn, (mock) => mock.mockResolvedValue(value));
+}
+
+/**
+ * Mocks a domain function of `#lib/api/` to reject with an {@link ApiError}.
  *
  * @example
  * ```ts
  * // Fails like the backend does when the email address is taken
- * mockFailedApiCall("register", "email already in use", "ALREADY_EXISTS");
+ * mockFailedApi(register, "already-exists");
  * ```
  *
- * @param methodName - The name of the method to mock
- * @param errorMessage - The error message to return
- * @param code - The gRPC status code to fail with, by name. Without it, the call rejects with a plain
- * `Error`, which the API layer reports as kind `"unknown"`.
- * @returns A mock instance of the failed API call
+ * @param fn - The domain function to mock, as imported from its module
+ * @param kind - The kind of the error
+ * @param message - The message of the error
+ * @returns The mocked function
  */
-export function mockFailedApiCall<T extends keyof ISnowballRClient>(
-    methodName: T,
-    errorMessage = "",
-    code?: keyof typeof GrpcStatusCode,
-): MockInstance<ISnowballRClient[T]> {
-    const apiCallToMock = (client[methodName] as Mock).mockClear();
-
-    return apiCallToMock.mockImplementation(function () {
-        const error =
-            code === undefined ? new Error(errorMessage) : new RpcError(errorMessage, code);
-        return mockUnaryCall(Promise.reject(error));
-    });
+export function mockFailedApi<F extends ApiFunction>(
+    fn: F,
+    kind: ApiErrorKind = "unknown",
+    message = "",
+): Mock<F> {
+    return remock(fn, (mock) => mock.mockRejectedValue(new ApiError(kind, message)));
 }
 
 /**
- * Mocks an API call that stays pending until the returned `resolve` is called, e.g. to act while a
- * request is still in flight.
+ * Mocks a domain function of `#lib/api/` to stay pending until the returned `resolve` is called, e.g.
+ * to act while a request is still in flight.
  *
- * @param methodName - The name of the method to mock
- * @returns The mock instance and a function that resolves every pending call with the given value
+ * @param fn - The domain function to mock, as imported from its module
+ * @returns The mocked function and a function that resolves every pending call with the given value
  */
-export function mockPendingApiCall<
-    T extends keyof ISnowballRClient,
-    R extends InferApiCallReturnType<T>,
->(methodName: T): { call: MockInstance<ISnowballRClient[T]>; resolve: (value: R) => void } {
-    let resolveResponse: (value: R) => void = () => {};
-    const response = new Promise<R>((resolve) => {
+export function mockPendingApi<F extends ApiFunction>(
+    fn: F,
+): { call: Mock<F>; resolve: (value: Awaited<ReturnType<F>>) => void } {
+    let resolveResponse: (value: Awaited<ReturnType<F>>) => void = () => {};
+    const response = new Promise<Awaited<ReturnType<F>>>((resolve) => {
         resolveResponse = resolve;
     });
-    const apiCallToMock = (client[methodName] as Mock).mockClear();
 
-    const call = apiCallToMock.mockImplementation(function () {
-        return mockUnaryCall(response);
-    });
+    const call = remock(fn, (mock) => mock.mockReturnValue(response));
     return { call, resolve: (value) => resolveResponse(value) };
 }

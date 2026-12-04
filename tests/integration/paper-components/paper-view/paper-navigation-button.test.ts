@@ -1,16 +1,16 @@
 import { render, screen, waitFor } from "@testing-library/svelte";
-import { afterEach, beforeEach, describe, expect, type Mock, test, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import PaperNavigationButton from "#lib/components/composites/paper-components/paper-view/PaperNavigationButton.svelte";
 import userEvent from "@testing-library/user-event";
 import { ProjectPapers } from "#tests/example-data.js";
-import { mockApiCall, mockFailedApiCall, mockUnaryCall } from "#tests/setupTest.js";
+import { mockApi, mockFailedApi } from "#tests/setupTest.js";
+import { getNextPaper, getNextPaperToReview, getPreviousPaper } from "#lib/api/project-paper.js";
 import { reviewMode } from "#lib/global-state/review-mode-state.svelte.js";
 import { projectPaperLoading } from "#lib/global-state/project-paper-loading-state.svelte.js";
 import { createProject, createProjectPaper } from "#tests/model-builder.js";
 import { goto } from "$app/navigation";
 import { toast } from "svelte-sonner";
 import type { Project_Paper } from "@se-uulm/snowballr-grpc-client/project";
-import { client } from "#lib/api/client.js";
 
 vi.mock("svelte-sonner", () => ({
     toast: { success: vi.fn(), error: vi.fn(), info: vi.fn() },
@@ -50,15 +50,13 @@ describe("PaperNavigationButton", () => {
         });
         reviewMode.isActivated = false;
         projectPaperLoading.isLoading = false;
-        const mockCallPreviousPaper = mockApiCall("getPreviousPaper", {
+        const mockCallPreviousPaper = mockApi(getPreviousPaper, {
             ...ProjectPapers.demoProjectPaper1,
         });
         await waitFor(() => {
             expect(mockCallPreviousPaper).toHaveBeenCalledTimes(1);
         });
-        expect(mockCallPreviousPaper).toHaveBeenCalledWith({
-            id: ProjectPapers.demoProjectPaper1.id,
-        });
+        expect(mockCallPreviousPaper).toHaveBeenCalledWith(ProjectPapers.demoProjectPaper1.id);
     });
 
     test("When button has direction 'right', then aria-label and tooltip is 'Next Paper'", async () => {
@@ -94,18 +92,18 @@ describe("PaperNavigationButton", () => {
         });
         reviewMode.isActivated = false;
         projectPaperLoading.isLoading = false;
-        const mockCallNextPaper = mockApiCall("getNextPaper", {
+        const mockCallNextPaper = mockApi(getNextPaper, {
             ...ProjectPapers.demoProjectPaper1,
         });
         await waitFor(() => {
             expect(mockCallNextPaper).toHaveBeenCalledTimes(1);
         });
-        expect(mockCallNextPaper).toHaveBeenCalledWith({ id: ProjectPapers.demoProjectPaper1.id });
+        expect(mockCallNextPaper).toHaveBeenCalledWith(ProjectPapers.demoProjectPaper1.id);
     });
 
     test("When button with direction 'right' is clicked, the button should navigate to the next paper to review", async () => {
         reviewMode.isActivated = true;
-        const mockCallNextPaperToReview = mockApiCall("getNextPaperToReview", {
+        const mockCallNextPaperToReview = mockApi(getNextPaperToReview, {
             ...ProjectPapers.demoProjectPaper1,
         });
         render(PaperNavigationButton, {
@@ -119,14 +117,12 @@ describe("PaperNavigationButton", () => {
         await waitFor(() => {
             expect(mockCallNextPaperToReview).toHaveBeenCalledTimes(1);
         });
-        expect(mockCallNextPaperToReview).toHaveBeenCalledWith({
-            id: ProjectPapers.demoProjectPaper1.id,
-        });
+        expect(mockCallNextPaperToReview).toHaveBeenCalledWith(ProjectPapers.demoProjectPaper1.id);
     });
 
     describe("When prefetching the neighboring paper", () => {
-        const getNextPaperMock = client.getNextPaper as unknown as Mock;
-        let defaultGetNextPaper: ReturnType<Mock["getMockImplementation"]>;
+        const getNextPaperMock = vi.mocked(getNextPaper);
+        let defaultGetNextPaper: ReturnType<typeof getNextPaperMock.getMockImplementation>;
 
         beforeEach(() => {
             defaultGetNextPaper = getNextPaperMock.getMockImplementation();
@@ -171,7 +167,7 @@ describe("PaperNavigationButton", () => {
         });
 
         test("When there is no next paper, then the button is disabled without an error", async () => {
-            mockFailedApiCall("getNextPaper", "last paper", "FAILED_PRECONDITION");
+            mockFailedApi(getNextPaper, "failed-precondition", "last paper");
 
             renderNextButton(Promise.resolve(createProjectPaper({ id: "paper-1" })));
 
@@ -180,7 +176,7 @@ describe("PaperNavigationButton", () => {
         });
 
         test("When loading the next paper fails, then an error is shown", async () => {
-            mockFailedApiCall("getNextPaper", "backend down", "UNAVAILABLE");
+            mockFailedApi(getNextPaper, "unavailable");
 
             renderNextButton(Promise.resolve(createProjectPaper({ id: "paper-1" })));
 
@@ -192,12 +188,11 @@ describe("PaperNavigationButton", () => {
             const resolveNextPaperOf = new Map<string, (paper: Project_Paper) => void>();
             getNextPaperMock
                 .mockClear()
-                .mockImplementation(({ id }: { id: string }) =>
-                    mockUnaryCall(
+                .mockImplementation(
+                    (projectPaperId) =>
                         new Promise<Project_Paper>((resolve) =>
-                            resolveNextPaperOf.set(id, resolve),
+                            resolveNextPaperOf.set(projectPaperId, resolve),
                         ),
-                    ),
                 );
             const nextOfFirst = createProjectPaper({ id: "next-of-first", localId: "11" });
             const nextOfSecond = createProjectPaper({ id: "next-of-second", localId: "22" });

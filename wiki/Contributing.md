@@ -346,7 +346,9 @@ Outside the layer, only the domain modules, `errors.ts`, `types.ts` and `fetch.t
 root layout, which passes the `fetch` of its load function to `setFetch`. If code outside the layer needs a generated
 type that `types.ts` doesn't export yet, add it there. ESLint fails on any other import of the layer's modules,
 `@se-uulm/snowballr-grpc-client` or `@protobuf-ts/*` outside `src/lib/api/` (`no-restricted-imports` in
-`eslint.config.js`). Tests are exempt and may import `@se-uulm/snowballr-grpc-client` and the client directly.
+`eslint.config.js`). Tests are exempt and may import `@se-uulm/snowballr-grpc-client`. Except for the unit tests of
+the domain modules, they mock the domain functions rather than the client
+([Testing](https://github.com/SE-UUlm/snowballr-frontend/wiki/Testing#integration-tests)).
 
 The domain modules follow these rules:
 

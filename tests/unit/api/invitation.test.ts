@@ -1,4 +1,4 @@
-import { describe, expect, test } from "vitest";
+import { describe, expect, test, vi } from "vitest";
 import { ApiError } from "#lib/api/errors.js";
 import {
     acceptProjectInvitation,
@@ -7,11 +7,14 @@ import {
     inviteUserToProject,
 } from "#lib/api/invitation.js";
 import { createUser } from "#tests/model-builder.js";
-import { mockApiCall, mockFailedApiCall } from "#tests/setupTest.js";
+import { mockClientCall, mockFailedClientCall } from "#tests/unit/api/grpc-client-mock.js";
+
+vi.mock("#lib/api/client.js", () => import("#tests/unit/api/grpc-client-mock.js"));
+vi.unmock("#lib/api/invitation.js");
 
 describe("inviteUserToProject", () => {
     test("When a user is invited, then the project ID and email address are sent", async () => {
-        const inviteCall = mockApiCall("inviteUserToProject", {});
+        const inviteCall = mockClientCall("inviteUserToProject", {});
 
         await expect(inviteUserToProject("project-1", "jane@example.com")).resolves.toBeUndefined();
         expect(inviteCall).toHaveBeenCalledWith({
@@ -24,7 +27,7 @@ describe("inviteUserToProject", () => {
 describe("getPendingInvitations", () => {
     test("When the pending invitations are loaded, then the invited users of the project are returned", async () => {
         const users = [createUser({ id: "1" }), createUser({ id: "" })];
-        const getInvitationsCall = mockApiCall("getPendingInvitationsForProject", { users });
+        const getInvitationsCall = mockClientCall("getPendingInvitationsForProject", { users });
 
         await expect(getPendingInvitations("project-1")).resolves.toEqual(users);
         expect(getInvitationsCall).toHaveBeenCalledExactlyOnceWith({ id: "project-1" });
@@ -34,7 +37,7 @@ describe("getPendingInvitations", () => {
 describe("getInviteCandidates", () => {
     test("When candidates for a project are searched, then the query and project ID are sent", async () => {
         const users = [createUser({ id: "1" })];
-        const getCandidatesCall = mockApiCall("getInviteCandidates", { users });
+        const getCandidatesCall = mockClientCall("getInviteCandidates", { users });
 
         await expect(getInviteCandidates("Jane", "project-1")).resolves.toEqual(users);
         expect(getCandidatesCall).toHaveBeenCalledExactlyOnceWith({
@@ -44,7 +47,7 @@ describe("getInviteCandidates", () => {
     });
 
     test("When candidates are searched without a project, then an empty project ID is sent", async () => {
-        const getCandidatesCall = mockApiCall("getInviteCandidates", { users: [] });
+        const getCandidatesCall = mockClientCall("getInviteCandidates", { users: [] });
 
         await expect(getInviteCandidates("Jane")).resolves.toEqual([]);
         expect(getCandidatesCall).toHaveBeenCalledExactlyOnceWith({ query: "Jane", projectId: "" });
@@ -53,7 +56,7 @@ describe("getInviteCandidates", () => {
 
 describe("acceptProjectInvitation", () => {
     test("When an invitation is accepted, then its token is sent", async () => {
-        const acceptCall = mockApiCall("acceptProjectInvitation", {});
+        const acceptCall = mockClientCall("acceptProjectInvitation", {});
 
         await expect(acceptProjectInvitation("token-1")).resolves.toBeUndefined();
         expect(acceptCall).toHaveBeenCalledExactlyOnceWith({ token: "token-1" });
@@ -66,7 +69,7 @@ describe("acceptProjectInvitation", () => {
     ] as const)(
         "When accepting fails with %s, then it rejects with kind %s",
         async (code, kind) => {
-            mockFailedApiCall("acceptProjectInvitation", "rejected", code);
+            mockFailedClientCall("acceptProjectInvitation", "rejected", code);
 
             await expect(acceptProjectInvitation("token-1")).rejects.toMatchObject({ kind });
         },
@@ -92,7 +95,7 @@ describe("invitation calls", () => {
             () => acceptProjectInvitation("token-1"),
         ],
     ] as const)("When %s fails, then it rejects with an ApiError", async (_, method, run) => {
-        mockFailedApiCall(method, "backend down");
+        mockFailedClientCall(method, "backend down");
 
         await expect(run()).rejects.toBeInstanceOf(ApiError);
     });

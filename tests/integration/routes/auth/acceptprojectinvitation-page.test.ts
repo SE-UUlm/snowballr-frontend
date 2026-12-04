@@ -2,7 +2,8 @@ import { render, screen } from "@testing-library/svelte";
 import { describe, expect, test } from "vitest";
 import AcceptProjectInvitationPage from "#routes/(auth)/acceptprojectinvitation/+page.svelte";
 import { load } from "#routes/(auth)/acceptprojectinvitation/+page.js";
-import { mockApiCall, mockFailedApiCall } from "#tests/setupTest.js";
+import { mockApi, mockFailedApi } from "#tests/setupTest.js";
+import { acceptProjectInvitation } from "#lib/api/invitation.js";
 
 /**
  * Runs the page's loader for the given URL and renders the page with the loaded data, because the
@@ -15,16 +16,16 @@ async function openAcceptanceLink(link: string) {
 
 describe("Accept-project-invitation page", () => {
     test("When the token is accepted, then the token is sent and a success message is shown", async () => {
-        const acceptCall = mockApiCall("acceptProjectInvitation", {});
+        const acceptCall = mockApi(acceptProjectInvitation, undefined);
 
         await openAcceptanceLink("http://localhost/acceptprojectinvitation?token=abc");
 
         expect(await screen.findByText("Success!")).toBeInTheDocument();
-        expect(acceptCall).toHaveBeenCalledExactlyOnceWith({ token: "abc" });
+        expect(acceptCall).toHaveBeenCalledExactlyOnceWith("abc");
     });
 
     test("When the token is invalid, then the link is reported as invalid", async () => {
-        mockFailedApiCall("acceptProjectInvitation", "invalid token", "INVALID_ARGUMENT");
+        mockFailedApi(acceptProjectInvitation, "invalid-argument", "invalid token");
 
         await openAcceptanceLink("http://localhost/acceptprojectinvitation?token=abc");
 
@@ -32,7 +33,7 @@ describe("Accept-project-invitation page", () => {
     });
 
     test("When the token is unknown, then the link is reported as expired", async () => {
-        mockFailedApiCall("acceptProjectInvitation", "unknown token", "NOT_FOUND");
+        mockFailedApi(acceptProjectInvitation, "not-found", "unknown token");
 
         await openAcceptanceLink("http://localhost/acceptprojectinvitation?token=abc");
 
@@ -40,7 +41,7 @@ describe("Accept-project-invitation page", () => {
     });
 
     test("When the user isn't registered, then they are asked to register first", async () => {
-        mockFailedApiCall("acceptProjectInvitation", "not registered", "FAILED_PRECONDITION");
+        mockFailedApi(acceptProjectInvitation, "failed-precondition", "not registered");
 
         await openAcceptanceLink("http://localhost/acceptprojectinvitation?token=abc");
 
@@ -50,7 +51,7 @@ describe("Accept-project-invitation page", () => {
     });
 
     test("When accepting fails for another reason, then a server error is shown", async () => {
-        mockFailedApiCall("acceptProjectInvitation", "backend down", "UNAVAILABLE");
+        mockFailedApi(acceptProjectInvitation, "unavailable");
 
         await openAcceptanceLink("http://localhost/acceptprojectinvitation?token=abc");
 

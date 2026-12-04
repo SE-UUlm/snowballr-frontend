@@ -2,7 +2,8 @@ import { describe, expect, test, vi } from "vitest";
 import { render, screen, waitFor } from "@testing-library/svelte";
 import userEvent, { type UserEvent } from "@testing-library/user-event";
 import LeaveProjectDialog from "#lib/components/composites/settings/project-settings/general/LeaveProjectDialog.svelte";
-import { mockApiCall, mockFailedApiCall } from "#tests/setupTest.js";
+import { mockApi, mockFailedApi } from "#tests/setupTest.js";
+import { removeProjectMember } from "#lib/api/project-member.js";
 import { mockUserContext } from "#tests/integration/test-helper.js";
 import { goto } from "$app/navigation";
 import { Projects, Users } from "#tests/example-data.js";
@@ -62,7 +63,7 @@ describe("LeaveProjectDialog", () => {
 
     test("When leaving is confirmed, then removeProjectMember is called for the current user", async () => {
         const user = userEvent.setup();
-        const mockLeaveProject = mockApiCall("removeProjectMember", {});
+        const mockLeaveProject = mockApi(removeProjectMember, undefined);
 
         render(LeaveProjectDialog, {
             target: document.body,
@@ -74,16 +75,16 @@ describe("LeaveProjectDialog", () => {
         await user.click(screen.getByTestId("alert-dialog-action"));
 
         await waitFor(() => {
-            expect(mockLeaveProject).toHaveBeenCalledWith({
-                projectId: Projects.demoProjectActive.id,
-                userEmail: Users.johnDoe.email,
-            });
+            expect(mockLeaveProject).toHaveBeenCalledWith(
+                Projects.demoProjectActive.id,
+                Users.johnDoe.email,
+            );
         });
     });
 
     test("When leaving fails, then a generic error message is shown", async () => {
         const user = userEvent.setup();
-        mockFailedApiCall("removeProjectMember");
+        mockFailedApi(removeProjectMember);
 
         render(LeaveProjectDialog, {
             target: document.body,
@@ -104,7 +105,7 @@ describe("LeaveProjectDialog", () => {
 
     test("When leaving fails because the current user is the last admin, then a specific error message is shown", async () => {
         const user = userEvent.setup();
-        mockFailedApiCall("removeProjectMember", "", "FAILED_PRECONDITION");
+        mockFailedApi(removeProjectMember, "failed-precondition");
 
         render(LeaveProjectDialog, {
             target: document.body,
@@ -125,7 +126,7 @@ describe("LeaveProjectDialog", () => {
 
     test("When leaving succeeds but the navigation afterwards fails, then no leave error is reported", async () => {
         const user = userEvent.setup();
-        mockApiCall("removeProjectMember", {});
+        mockApi(removeProjectMember, undefined);
         vi.mocked(goto).mockRejectedValueOnce(new Error("navigation aborted"));
 
         render(LeaveProjectDialog, {

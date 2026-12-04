@@ -9,7 +9,8 @@ import { reviewMode } from "#lib/global-state/review-mode-state.svelte.js";
 import { REVIEWER_LOOKUP_KEY } from "#lib/custom-context/reviewer-lookup-context.js";
 import { createReviewerLookup } from "#lib/model/reviewer-lookup.js";
 import { createProjectPaper, createReview, createUser } from "#tests/model-builder.js";
-import { mockApiCall } from "#tests/setupTest.js";
+import { mockApi } from "#tests/setupTest.js";
+import { getUserById } from "#lib/api/user.js";
 
 describe("PaperListEntryComponent", () => {
     beforeEach(() => {
@@ -154,7 +155,7 @@ describe("PaperListEntryComponent", () => {
 
     test("When several papers of a page share a reviewer, then the reviewer is requested once", async () => {
         reviewMode.isActivated = false;
-        const getUserByIdCall = mockApiCall("getUserById", createUser({ id: "1" }));
+        const getUserByIdCall = mockApi(getUserById, createUser({ id: "1" }));
         const context = new Map([[REVIEWER_LOOKUP_KEY, createReviewerLookup()]]);
         const papers = ["1", "2", "3"].map((id) =>
             createProjectPaper({
@@ -169,7 +170,7 @@ describe("PaperListEntryComponent", () => {
         }
 
         await waitFor(() => expect(screen.getAllByTestId("user-avatar")).toHaveLength(3));
-        expect(getUserByIdCall).toHaveBeenCalledExactlyOnceWith({ id: "1" });
+        expect(getUserByIdCall).toHaveBeenCalledExactlyOnceWith("1");
     });
 
     test("When the user provides a custom onclick function, then it is executed on click", async () => {

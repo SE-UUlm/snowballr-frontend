@@ -1,6 +1,7 @@
 import { MemberRole, Project_Member } from "@se-uulm/snowballr-grpc-client/project";
 import { Members } from "#tests/example-data.js";
-import { mockApiCall, mockFailedApiCall } from "#tests/setupTest.js";
+import { mockApi, mockFailedApi } from "#tests/setupTest.js";
+import { setProjectMemberRole } from "#lib/api/project-member.js";
 import { afterEach, assert, beforeEach, describe, expect, test, vi } from "vitest";
 import PromoteMemberDialog from "#lib/components/composites/settings/project-settings/members/PromoteMemberDialog.svelte";
 import { render, screen, waitFor } from "@testing-library/svelte";
@@ -14,7 +15,7 @@ describe("PromoteMemberDialog", () => {
     assert(defaultMember.role !== MemberRole.ADMIN, "Default member cannot be an admin");
 
     beforeEach(() => {
-        mockApiCall("updateProjectMemberRole", {});
+        mockApi(setProjectMemberRole, undefined);
     });
 
     afterEach(() => {
@@ -146,7 +147,7 @@ describe("PromoteMemberDialog", () => {
     });
 
     test("When the promote button is clicked, then the member is promoted to an admin", async () => {
-        const updateRoleCall = mockApiCall("updateProjectMemberRole", {});
+        const updateRoleCall = mockApi(setProjectMemberRole, undefined);
         const user = userEvent.setup();
         let promotedMember: Project_Member | null = null;
         render(PromoteMemberDialog, {
@@ -171,15 +172,15 @@ describe("PromoteMemberDialog", () => {
         await waitFor(() => {
             expect(promotedMember).toStrictEqual(defaultMember);
         });
-        expect(updateRoleCall).toHaveBeenCalledExactlyOnceWith({
-            projectId: "1",
-            userId: defaultMember.user!.id,
-            newRole: MemberRole.ADMIN,
-        });
+        expect(updateRoleCall).toHaveBeenCalledExactlyOnceWith(
+            "1",
+            defaultMember.user!.id,
+            MemberRole.ADMIN,
+        );
     });
 
     test("When promoting a member fails, then an error message is shown", async () => {
-        mockFailedApiCall("updateProjectMemberRole");
+        mockFailedApi(setProjectMemberRole);
 
         const user = userEvent.setup();
         render(PromoteMemberDialog, {

@@ -3,7 +3,10 @@ import { render, screen, waitFor } from "@testing-library/svelte";
 import CreateProjectDialog from "#lib/components/composites/project-components/CreateProjectDialog.svelte";
 import userEvent from "@testing-library/user-event";
 import { mockUserContext, waitForDialogFocus } from "#tests/integration/test-helper.js";
-import { mockApiCall, mockFailedApiCall, mockPendingApiCall } from "#tests/setupTest.js";
+import { mockApi, mockFailedApi, mockPendingApi } from "#tests/setupTest.js";
+import { ApiError } from "#lib/api/errors.js";
+import { createProject } from "#lib/api/project.js";
+import { getInviteCandidates, inviteUserToProject } from "#lib/api/invitation.js";
 import { goto } from "$app/navigation";
 import { createProject as createDemoProject, createUser } from "#tests/model-builder.js";
 
@@ -20,9 +23,9 @@ describe("CreateProjectDialog", () => {
     });
 
     beforeEach(() => {
-        mockApiCall("createProject", createDemoProject());
-        mockApiCall("inviteUserToProject", {});
-        mockApiCall("getInviteCandidates", { users: [invitee, secondInvitee] });
+        mockApi(createProject, createDemoProject());
+        mockApi(inviteUserToProject, undefined);
+        mockApi(getInviteCandidates, [invitee, secondInvitee]);
     });
 
     afterEach(async () => {
@@ -56,7 +59,7 @@ describe("CreateProjectDialog", () => {
         await user.click(screen.getByRole("button", { name: "Cancel" }));
     }
 
-    async function createProject(invitees = [invitee]) {
+    async function submitNewProject(invitees = [invitee]) {
         const user = userEvent.setup();
         await openCreateProjectDialogIfNotOpen();
 
@@ -155,7 +158,7 @@ describe("CreateProjectDialog", () => {
             context: mockUserContext,
         });
 
-        await createProject();
+        await submitNewProject();
 
         expect(
             await screen.findByText("Success! Your new project has been created successfully.", {
@@ -165,14 +168,14 @@ describe("CreateProjectDialog", () => {
     });
 
     test("When an error occurred during creating the project, then an error message is displayed", async () => {
-        mockFailedApiCall("createProject");
+        mockFailedApi(createProject);
 
         render(CreateProjectDialog, {
             target: document.body,
             context: mockUserContext,
         });
 
-        await createProject();
+        await submitNewProject();
 
         expect(await screen.findByText("Failed to Create Project")).toBeInTheDocument();
         expect(
@@ -183,10 +186,10 @@ describe("CreateProjectDialog", () => {
 
         await closeCreateProjectDialog();
 
-        mockApiCall("createProject", createDemoProject());
-        mockFailedApiCall("inviteUserToProject");
+        mockApi(createProject, createDemoProject());
+        mockFailedApi(inviteUserToProject);
 
-        await createProject();
+        await submitNewProject();
 
         expect(await screen.findByText("Failed to Invite Members")).toBeInTheDocument();
         expect(
@@ -197,21 +200,21 @@ describe("CreateProjectDialog", () => {
     });
 
     test("When the invitations failed and the user tries again, then the project is created only once", async () => {
-        const createProjectCall = mockApiCall(
-            "createProject",
+        const createProjectCall = mockApi(
+            createProject,
             createDemoProject({ id: "created-project" }),
         );
-        mockFailedApiCall("inviteUserToProject");
+        mockFailedApi(inviteUserToProject);
 
         render(CreateProjectDialog, {
             target: document.body,
             context: mockUserContext,
         });
 
-        await createProject();
+        await submitNewProject();
         expect(await screen.findByText("Failed to Invite Members")).toBeInTheDocument();
 
-        const inviteUserCall = mockApiCall("inviteUserToProject", {});
+        const inviteUserCall = mockApi(inviteUserToProject, undefined);
         const user = userEvent.setup();
         await user.click(screen.getByRole("button", { name: "Create Project" }));
 
@@ -221,28 +224,25 @@ describe("CreateProjectDialog", () => {
             }),
         ).toBeInTheDocument();
         expect(createProjectCall).toHaveBeenCalledOnce();
-        expect(inviteUserCall).toHaveBeenCalledExactlyOnceWith({
-            projectId: "created-project",
-            userEmail: invitee.email,
-        });
+        expect(inviteUserCall).toHaveBeenCalledExactlyOnceWith("created-project", invitee.email);
     });
 
     test("When the dialog was closed after the invitations failed and the next project creation fails, then nobody is invited to the earlier project", async () => {
-        mockApiCall("createProject", createDemoProject({ id: "created-project" }));
-        mockFailedApiCall("inviteUserToProject");
+        mockApi(createProject, createDemoProject({ id: "created-project" }));
+        mockFailedApi(inviteUserToProject);
 
         render(CreateProjectDialog, {
             target: document.body,
             context: mockUserContext,
         });
 
-        await createProject();
+        await submitNewProject();
         expect(await screen.findByText("Failed to Invite Members")).toBeInTheDocument();
         await closeCreateProjectDialog();
 
-        mockFailedApiCall("createProject");
-        const inviteUserCall = mockApiCall("inviteUserToProject", {});
-        await createProject();
+        mockFailedApi(createProject);
+        const inviteUserCall = mockApi(inviteUserToProject, undefined);
+        await submitNewProject();
 
         expect(await screen.findByText("Failed to Create Project")).toBeInTheDocument();
         expect(inviteUserCall).not.toHaveBeenCalled();
@@ -254,14 +254,14 @@ describe("CreateProjectDialog", () => {
     });
 
     test("When the invitations failed, then the error says so and the project name can't be changed anymore", async () => {
-        mockFailedApiCall("inviteUserToProject");
+        mockFailedApi(inviteUserToProject);
 
         render(CreateProjectDialog, {
             target: document.body,
             context: mockUserContext,
         });
 
-        await createProject();
+        await submitNewProject();
 
         expect(await screen.findByText("Failed to Invite Members")).toBeInTheDocument();
         expect(screen.getByText("The project was created", { exact: false })).toBeInTheDocument();
@@ -270,14 +270,14 @@ describe("CreateProjectDialog", () => {
     });
 
     test("When the dialog is closed while the project is being created, then it stays open and the new project can be opened afterwards", async () => {
-        const createProjectCall = mockPendingApiCall("createProject");
+        const createProjectCall = mockPendingApi(createProject);
 
         render(CreateProjectDialog, {
             target: document.body,
             context: mockUserContext,
         });
 
-        await createProject();
+        await submitNewProject();
         expect(screen.getByRole("button", { name: "Cancel" })).toBeDisabled();
         await closeCreateProjectDialog();
 
@@ -294,25 +294,22 @@ describe("CreateProjectDialog", () => {
     });
 
     test("When some invitations failed and the user tries again, then only the failed ones are sent again", async () => {
-        mockApiCall("createProject", createDemoProject({ id: "created-project" }));
-        const inviteUserCall = mockApiCall("inviteUserToProject", {});
-        const inviteSucceeds = inviteUserCall.getMockImplementation()!;
-        const inviteFails = mockFailedApiCall("inviteUserToProject").getMockImplementation()!;
-        inviteUserCall.mockImplementation((request, options) =>
-            request.userEmail === secondInvitee.email
-                ? inviteFails(request, options)
-                : inviteSucceeds(request, options),
-        );
+        mockApi(createProject, createDemoProject({ id: "created-project" }));
+        mockApi(inviteUserToProject, undefined).mockImplementation(async (_projectId, email) => {
+            if (email === secondInvitee.email) {
+                throw new ApiError("unknown", "");
+            }
+        });
 
         render(CreateProjectDialog, {
             target: document.body,
             context: mockUserContext,
         });
 
-        await createProject([invitee, secondInvitee]);
+        await submitNewProject([invitee, secondInvitee]);
         expect(await screen.findByText("Failed to Invite Members")).toBeInTheDocument();
 
-        const retriedInviteUserCall = mockApiCall("inviteUserToProject", {});
+        const retriedInviteUserCall = mockApi(inviteUserToProject, undefined);
         const user = userEvent.setup();
         await user.click(screen.getByRole("button", { name: "Create Project" }));
 
@@ -321,31 +318,31 @@ describe("CreateProjectDialog", () => {
                 exact: false,
             }),
         ).toBeInTheDocument();
-        expect(retriedInviteUserCall).toHaveBeenCalledExactlyOnceWith({
-            projectId: "created-project",
-            userEmail: secondInvitee.email,
-        });
+        expect(retriedInviteUserCall).toHaveBeenCalledExactlyOnceWith(
+            "created-project",
+            secondInvitee.email,
+        );
     });
 
     test("When the invitations failed and the user tries again, then the old error is hidden while the invitations are resent", async () => {
-        mockApiCall("createProject", createDemoProject({ id: "created-project" }));
-        mockFailedApiCall("inviteUserToProject");
+        mockApi(createProject, createDemoProject({ id: "created-project" }));
+        mockFailedApi(inviteUserToProject);
 
         render(CreateProjectDialog, {
             target: document.body,
             context: mockUserContext,
         });
 
-        await createProject();
+        await submitNewProject();
         expect(await screen.findByText("Failed to Invite Members")).toBeInTheDocument();
 
-        const retriedInviteUserCall = mockPendingApiCall("inviteUserToProject");
+        const retriedInviteUserCall = mockPendingApi(inviteUserToProject);
         const user = userEvent.setup();
         await user.click(screen.getByRole("button", { name: "Create Project" }));
 
         await waitFor(() => expect(retriedInviteUserCall.call).toHaveBeenCalled());
         expect(screen.queryByText("Failed to Invite Members")).not.toBeInTheDocument();
-        retriedInviteUserCall.resolve({});
+        retriedInviteUserCall.resolve(undefined);
     });
 
     test("When opening the created project fails, then the open button stops loading", async () => {
@@ -357,7 +354,7 @@ describe("CreateProjectDialog", () => {
             context: mockUserContext,
         });
 
-        await createProject();
+        await submitNewProject();
         const user = userEvent.setup();
         const openButton = await screen.findByRole("button", { name: "Open" });
         await user.click(openButton);

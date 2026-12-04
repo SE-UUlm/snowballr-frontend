@@ -1,11 +1,13 @@
-import { describe, expect, test } from "vitest";
+import { describe, expect, test, vi } from "vitest";
 import { RpcError } from "@protobuf-ts/runtime-rpc";
 import { GrpcStatusCode } from "@protobuf-ts/grpcweb-transport";
 import { ApiError, type ApiErrorKind } from "#lib/api/errors.js";
 import { call, toApiError } from "#lib/api/grpc.js";
 import { client } from "#lib/api/client.js";
 import { Nothing } from "@se-uulm/snowballr-grpc-client/base";
-import { mockFailedApiCall } from "#tests/setupTest.js";
+import { mockFailedClientCall } from "#tests/unit/api/grpc-client-mock.js";
+
+vi.mock("#lib/api/client.js", () => import("#tests/unit/api/grpc-client-mock.js"));
 
 function codedError(code: unknown, message = "rpc failed") {
     return Object.assign(new Error(message), { code });
@@ -115,8 +117,8 @@ describe("call", () => {
         });
     });
 
-    test("When a call mocked with mockFailedApiCall fails with a code, then the kind matches it", async () => {
-        mockFailedApiCall("getAllUsers", "no access", "PERMISSION_DENIED");
+    test("When a call mocked with mockFailedClientCall fails with a code, then the kind matches it", async () => {
+        mockFailedClientCall("getAllUsers", "no access", "PERMISSION_DENIED");
 
         const result = call(() => client.getAllUsers(Nothing));
 

@@ -117,9 +117,9 @@ describe("NumberOfReviewersSettings", () => {
         });
     });
 
-    // test("When the slider value is committed, then updateProject is called with the new value", async () => {
+    // test("When the slider value is committed, then the project settings are updated with the new value", async () => {
     //     const user = userEvent.setup();
-    //     const mockUpdateCall = mockApiCall("updateProject", projectData);
+    //     const mockUpdateCall = mockApi(updateProjectSettings, projectData);
 
     //     render(NumberOfReviewersSettings, {
     //         target: document.body,
@@ -149,7 +149,7 @@ describe("NumberOfReviewersSettings", () => {
 
     // test("When the API call fails, then an error is displayed and the value reverts", async () => {
     //     const user = userEvent.setup();
-    //     mockFailedApiCall("updateProject");
+    //     mockFailedApi(updateProjectSettings);
 
     //     render(NumberOfReviewersSettings, {
     //         target: document.body,

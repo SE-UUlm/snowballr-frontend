@@ -1,7 +1,12 @@
-import { Paper_List } from "@se-uulm/snowballr-grpc-client/paper";
+import { Paper } from "@se-uulm/snowballr-grpc-client/paper";
 import { Project_Paper } from "@se-uulm/snowballr-grpc-client/project";
 import AddPaperDialogButton from "#lib/components/composites/project-components/AddPaperDialogButton.svelte";
-import { mockApiCall, mockFailedApiCall } from "#tests/setupTest.js";
+import { mockApi, mockFailedApi } from "#tests/setupTest.js";
+import {
+    addPaperToProject,
+    searchFetcherPaperCandidates,
+    searchLocalPaperCandidates,
+} from "#lib/api/project-paper.js";
 import { render, screen } from "@testing-library/svelte";
 import { expect, test, describe, beforeEach, afterEach, vi, assert } from "vitest";
 import userEvent from "@testing-library/user-event";
@@ -17,9 +22,9 @@ describe("AddPaperDialogButton", () => {
     });
 
     beforeEach(() => {
-        mockApiCall("searchLocalProjectPaperCandidates", Paper_List.create());
-        mockApiCall("searchFetcherProjectPaperCandidates", Paper_List.create());
-        mockApiCall("addPaperToProject", Project_Paper.create());
+        mockApi(searchLocalPaperCandidates, []);
+        mockApi(searchFetcherPaperCandidates, []);
+        mockApi(addPaperToProject, Project_Paper.create());
     });
 
     afterEach(async () => {
@@ -45,7 +50,7 @@ describe("AddPaperDialogButton", () => {
     }
 
     test("When local papers could not be fetched, then an error is displayed", async () => {
-        mockFailedApiCall("searchLocalProjectPaperCandidates", "foobar");
+        mockFailedApi(searchLocalPaperCandidates);
 
         render(AddPaperDialogButton, {
             target: document.body,
@@ -67,7 +72,7 @@ describe("AddPaperDialogButton", () => {
     });
 
     test("When fetcher papers could not be fetched, then an error is displayed", async () => {
-        mockFailedApiCall("searchFetcherProjectPaperCandidates", "foobar");
+        mockFailedApi(searchFetcherPaperCandidates);
 
         render(AddPaperDialogButton, {
             target: document.body,
@@ -89,18 +94,16 @@ describe("AddPaperDialogButton", () => {
     });
 
     test("When local papers are successfully fetched, then they are displayed", async () => {
-        mockApiCall(
-            "searchLocalProjectPaperCandidates",
-            Paper_List.create({
-                papers: [
-                    {
-                        title: "Foo",
-                        authors: [{ firstName: "Alice", lastName: "Smith" }],
-                        year: 2025,
-                        publicationName: "Journal of Testing",
-                    },
-                ],
-            }),
+        mockApi(
+            searchLocalPaperCandidates,
+            [
+                {
+                    title: "Foo",
+                    authors: [{ firstName: "Alice", lastName: "Smith" }],
+                    year: 2025,
+                    publicationName: "Journal of Testing",
+                },
+            ].map((paper) => Paper.create(paper)),
         );
 
         render(AddPaperDialogButton, {
@@ -125,18 +128,16 @@ describe("AddPaperDialogButton", () => {
     });
 
     test("When fetcher papers are successfully fetched, then they are displayed", async () => {
-        mockApiCall(
-            "searchFetcherProjectPaperCandidates",
-            Paper_List.create({
-                papers: [
-                    {
-                        title: "Foo",
-                        authors: [{ firstName: "Alice", lastName: "Smith" }],
-                        year: 2025,
-                        publicationName: "Journal of Testing",
-                    },
-                ],
-            }),
+        mockApi(
+            searchFetcherPaperCandidates,
+            [
+                {
+                    title: "Foo",
+                    authors: [{ firstName: "Alice", lastName: "Smith" }],
+                    year: 2025,
+                    publicationName: "Journal of Testing",
+                },
+            ].map((paper) => Paper.create(paper)),
         );
 
         render(AddPaperDialogButton, {
@@ -160,13 +161,13 @@ describe("AddPaperDialogButton", () => {
     });
 
     test("When local and fetcher papers are successfully fetched, then they are displayed", async () => {
-        mockApiCall(
-            "searchLocalProjectPaperCandidates",
-            Paper_List.create({ papers: [{ id: "1", title: "Foo" }] }),
+        mockApi(
+            searchLocalPaperCandidates,
+            [{ id: "1", title: "Foo" }].map((paper) => Paper.create(paper)),
         );
-        mockApiCall(
-            "searchFetcherProjectPaperCandidates",
-            Paper_List.create({ papers: [{ id: "2", title: "Bar" }] }),
+        mockApi(
+            searchFetcherPaperCandidates,
+            [{ id: "2", title: "Bar" }].map((paper) => Paper.create(paper)),
         );
 
         render(AddPaperDialogButton, {
@@ -188,13 +189,13 @@ describe("AddPaperDialogButton", () => {
     });
 
     test("When local and fetcher papers return a paper with the same id, then only the local one is shown", async () => {
-        mockApiCall(
-            "searchLocalProjectPaperCandidates",
-            Paper_List.create({ papers: [{ id: "1", title: "Foo" }] }),
+        mockApi(
+            searchLocalPaperCandidates,
+            [{ id: "1", title: "Foo" }].map((paper) => Paper.create(paper)),
         );
-        mockApiCall(
-            "searchFetcherProjectPaperCandidates",
-            Paper_List.create({ papers: [{ id: "1", title: "Bar" }] }),
+        mockApi(
+            searchFetcherPaperCandidates,
+            [{ id: "1", title: "Bar" }].map((paper) => Paper.create(paper)),
         );
 
         render(AddPaperDialogButton, {
@@ -216,28 +217,24 @@ describe("AddPaperDialogButton", () => {
     });
 
     test("When local and fetcher papers share the same non-empty external id, then only the local one is shown", async () => {
-        mockApiCall(
-            "searchLocalProjectPaperCandidates",
-            Paper_List.create({
-                papers: [
-                    {
-                        id: "1",
-                        title: "Foo",
-                        externalIds: [{ type: "DOI", displayType: "DOI", value: "10.1/abc" }],
-                    },
-                ],
-            }),
+        mockApi(
+            searchLocalPaperCandidates,
+            [
+                {
+                    id: "1",
+                    title: "Foo",
+                    externalIds: [{ type: "DOI", displayType: "DOI", value: "10.1/abc" }],
+                },
+            ].map((paper) => Paper.create(paper)),
         );
-        mockApiCall(
-            "searchFetcherProjectPaperCandidates",
-            Paper_List.create({
-                papers: [
-                    {
-                        title: "Bar",
-                        externalIds: [{ type: "DOI", displayType: "DOI", value: "10.1/abc" }],
-                    },
-                ],
-            }),
+        mockApi(
+            searchFetcherPaperCandidates,
+            [
+                {
+                    title: "Bar",
+                    externalIds: [{ type: "DOI", displayType: "DOI", value: "10.1/abc" }],
+                },
+            ].map((paper) => Paper.create(paper)),
         );
 
         render(AddPaperDialogButton, {
@@ -259,23 +256,21 @@ describe("AddPaperDialogButton", () => {
     });
 
     test("When local and fetcher papers each only have a blank external id, then both are shown", async () => {
-        mockApiCall(
-            "searchLocalProjectPaperCandidates",
-            Paper_List.create({
-                papers: [
-                    {
-                        id: "1",
-                        title: "Foo",
-                        externalIds: [{ type: "", displayType: "", value: "" }],
-                    },
-                ],
-            }),
+        mockApi(
+            searchLocalPaperCandidates,
+            [
+                {
+                    id: "1",
+                    title: "Foo",
+                    externalIds: [{ type: "", displayType: "", value: "" }],
+                },
+            ].map((paper) => Paper.create(paper)),
         );
-        mockApiCall(
-            "searchFetcherProjectPaperCandidates",
-            Paper_List.create({
-                papers: [{ title: "Bar", externalIds: [{ type: "", displayType: "", value: "" }] }],
-            }),
+        mockApi(
+            searchFetcherPaperCandidates,
+            [{ title: "Bar", externalIds: [{ type: "", displayType: "", value: "" }] }].map(
+                (paper) => Paper.create(paper),
+            ),
         );
 
         render(AddPaperDialogButton, {
@@ -300,23 +295,19 @@ describe("AddPaperDialogButton", () => {
     // id, and used to be given their index in the response as one. Local ids are small numbers too,
     // so those synthetic ids collided and the new papers were silently dropped.
     test("When new fetcher papers sit at the indices of local paper ids, then they are still shown", async () => {
-        mockApiCall(
-            "searchLocalProjectPaperCandidates",
-            Paper_List.create({
-                papers: [
-                    { id: "0", title: "Local Zero" },
-                    { id: "1", title: "Local One" },
-                ],
-            }),
+        mockApi(
+            searchLocalPaperCandidates,
+            [
+                { id: "0", title: "Local Zero" },
+                { id: "1", title: "Local One" },
+            ].map((paper) => Paper.create(paper)),
         );
-        mockApiCall(
-            "searchFetcherProjectPaperCandidates",
-            Paper_List.create({
-                papers: [
-                    { id: "", title: "Fresh Alpha" },
-                    { id: "", title: "Fresh Beta" },
-                ],
-            }),
+        mockApi(
+            searchFetcherPaperCandidates,
+            [
+                { id: "", title: "Fresh Alpha" },
+                { id: "", title: "Fresh Beta" },
+            ].map((paper) => Paper.create(paper)),
         );
 
         render(AddPaperDialogButton, {
@@ -340,9 +331,9 @@ describe("AddPaperDialogButton", () => {
     });
 
     test("When a paper with undefined authors is encountered, then 'Unknown Authors' is displayed", async () => {
-        mockApiCall(
-            "searchLocalProjectPaperCandidates",
-            Paper_List.create({ papers: [{ title: "Foo", authors: undefined }] }),
+        mockApi(
+            searchLocalPaperCandidates,
+            [{ title: "Foo", authors: undefined }].map((paper) => Paper.create(paper)),
         );
 
         render(AddPaperDialogButton, {
@@ -364,9 +355,9 @@ describe("AddPaperDialogButton", () => {
     });
 
     test("When a paper is selected, then it moves to the selected list", async () => {
-        mockApiCall(
-            "searchLocalProjectPaperCandidates",
-            Paper_List.create({ papers: [{ title: "Foo" }] }),
+        mockApi(
+            searchLocalPaperCandidates,
+            [{ title: "Foo" }].map((paper) => Paper.create(paper)),
         );
 
         render(AddPaperDialogButton, {
@@ -393,9 +384,9 @@ describe("AddPaperDialogButton", () => {
     });
 
     test("When a paper is deselected, then it is removed", async () => {
-        mockApiCall(
-            "searchLocalProjectPaperCandidates",
-            Paper_List.create({ papers: [{ title: "Foo" }] }),
+        mockApi(
+            searchLocalPaperCandidates,
+            [{ title: "Foo" }].map((paper) => Paper.create(paper)),
         );
 
         render(AddPaperDialogButton, {
@@ -412,7 +403,7 @@ describe("AddPaperDialogButton", () => {
 
         await search("test");
         await selectPaper(0);
-        mockApiCall("searchLocalProjectPaperCandidates", Paper_List.create({ papers: [] }));
+        mockApi(searchLocalPaperCandidates, []);
         await search("test");
 
         expect(await screen.findByText("Foo", { exact: false })).toBeVisible();

@@ -1,8 +1,15 @@
 import { beforeEach, describe, expect, test, vi } from "vitest";
-import { MemberRole, Project_Information } from "@se-uulm/snowballr-grpc-client/project";
+import { MemberRole, Project_Information } from "#lib/api/types.js";
+import {
+    getProjectInformation,
+    listArchivedProjectsForUser,
+    listProjectsForUser,
+} from "#lib/api/project.js";
+import { getProjectMembers } from "#lib/api/project-member.js";
+import { getPapersToReview } from "#lib/api/project-paper.js";
 import { load } from "#routes/+page.js";
 import { createProject, createProjectPaper, createUser } from "#tests/model-builder.js";
-import { mockApiCall, mockFailedApiCall } from "#tests/setupTest.js";
+import { mockApi, mockFailedApi } from "#tests/setupTest.js";
 
 interface HomePageData {
     projectsMetadata: Promise<unknown[]>;
@@ -23,11 +30,11 @@ async function loadHomePage(signedInUser: typeof user | null = user): Promise<Ho
 
 describe("Home page loader", () => {
     beforeEach(() => {
-        mockApiCall("getAllProjectsForUser", { projects: [activeProject] });
-        mockApiCall("getAllArchivedProjectsForUser", { projects: [archivedProject] });
-        mockApiCall("getProjectMembers", { members });
-        mockApiCall("getProjectInformation", information);
-        mockApiCall("getPapersToReviewForProject", { projectPapers: [paperToReview] });
+        mockApi(listProjectsForUser, [activeProject]);
+        mockApi(listArchivedProjectsForUser, [archivedProject]);
+        mockApi(getProjectMembers, members);
+        mockApi(getProjectInformation, information);
+        mockApi(getPapersToReview, [paperToReview]);
     });
 
     test("When the projects load, then the active and archived ones come with their members and information", async () => {
@@ -40,20 +47,18 @@ describe("Home page loader", () => {
     });
 
     test("When the projects load, then the papers to review of the active projects are listed", async () => {
-        const getPapersCall = mockApiCall("getPapersToReviewForProject", {
-            projectPapers: [paperToReview],
-        });
+        const getPapersCall = mockApi(getPapersToReview, [paperToReview]);
 
         const { openReviews } = await loadHomePage();
 
         await expect(openReviews).resolves.toEqual([
             { paper: paperToReview, projectId: activeProject.id, showReviewStatus: false },
         ]);
-        expect(getPapersCall).toHaveBeenCalledExactlyOnceWith({ id: activeProject.id });
+        expect(getPapersCall).toHaveBeenCalledExactlyOnceWith(activeProject.id);
     });
 
     test("When loading the projects fails, then both lists fail to load", async () => {
-        mockFailedApiCall("getAllProjectsForUser", "backend down");
+        mockFailedApi(listProjectsForUser);
 
         const { projectsMetadata, openReviews } = await loadHomePage();
 
@@ -62,7 +67,7 @@ describe("Home page loader", () => {
     });
 
     test("When loading the members of a project fails, then only the projects fail to load", async () => {
-        mockFailedApiCall("getProjectMembers", "backend down");
+        mockFailedApi(getProjectMembers);
 
         const { projectsMetadata, openReviews } = await loadHomePage();
 
@@ -71,7 +76,7 @@ describe("Home page loader", () => {
     });
 
     test("When loading the papers to review fails, then only the open reviews fail to load", async () => {
-        mockFailedApiCall("getPapersToReviewForProject", "backend down");
+        mockFailedApi(getPapersToReview);
 
         const { projectsMetadata, openReviews } = await loadHomePage();
 

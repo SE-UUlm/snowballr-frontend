@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, test, vi, type Mock } from "vitest";
+import { beforeEach, describe, expect, test, vi } from "vitest";
 import { Paper } from "@se-uulm/snowballr-grpc-client/paper";
 import { Project_Paper } from "@se-uulm/snowballr-grpc-client/project";
 import {
@@ -10,8 +10,14 @@ import {
     toKnownCandidates,
     type PaperCandidate,
 } from "#lib/model/paper-candidate.js";
-import { mockApiCall, mockFailedApiCall } from "#tests/setupTest.js";
-import { client } from "#lib/api/client.js";
+import { mockApi, mockFailedApi } from "#tests/setupTest.js";
+import {
+    addPaperToProject,
+    searchFetcherPaperCandidates,
+    searchLocalPaperCandidates,
+} from "#lib/api/project-paper.js";
+import { createPaper } from "#lib/api/paper.js";
+import { ApiError } from "#lib/api/errors.js";
 import { toast } from "svelte-sonner";
 
 vi.mock("svelte-sonner", () => ({
@@ -37,10 +43,10 @@ function doi(value: string) {
 
 beforeEach(() => {
     vi.clearAllMocks();
-    mockApiCall("searchLocalProjectPaperCandidates", { papers: [] });
-    mockApiCall("searchFetcherProjectPaperCandidates", { papers: [] });
-    mockApiCall("createPaper", Paper.create({ id: "created-1" }));
-    mockApiCall("addPaperToProject", Project_Paper.create());
+    mockApi(searchLocalPaperCandidates, []);
+    mockApi(searchFetcherPaperCandidates, []);
+    mockApi(createPaper, Paper.create({ id: "created-1" }));
+    mockApi(addPaperToProject, Project_Paper.create());
 });
 
 describe("toKnownCandidates", () => {
@@ -149,11 +155,8 @@ describe("searchPaperCandidates", () => {
             includeFetchers: false,
         });
 
-        expect(client.searchLocalProjectPaperCandidates).toHaveBeenCalledWith({
-            query: "query",
-            projectId: PROJECT_ID,
-        });
-        expect(client.searchFetcherProjectPaperCandidates).not.toHaveBeenCalled();
+        expect(searchLocalPaperCandidates).toHaveBeenCalledWith("query", PROJECT_ID);
+        expect(searchFetcherPaperCandidates).not.toHaveBeenCalled();
     });
 
     test("When only the fetcher source is requested, then the local database is not searched", async () => {
@@ -162,13 +165,13 @@ describe("searchPaperCandidates", () => {
             includeFetchers: true,
         });
 
-        expect(client.searchFetcherProjectPaperCandidates).toHaveBeenCalled();
-        expect(client.searchLocalProjectPaperCandidates).not.toHaveBeenCalled();
+        expect(searchFetcherPaperCandidates).toHaveBeenCalled();
+        expect(searchLocalPaperCandidates).not.toHaveBeenCalled();
     });
 
     test("When both sources return papers, then they are merged", async () => {
-        mockApiCall("searchLocalProjectPaperCandidates", { papers: [localPaper("1")] });
-        mockApiCall("searchFetcherProjectPaperCandidates", { papers: [newPaper("Fetched")] });
+        mockApi(searchLocalPaperCandidates, [localPaper("1")]);
+        mockApi(searchFetcherPaperCandidates, [newPaper("Fetched")]);
 
         const result = await searchPaperCandidates("query", PROJECT_ID, {
             includeLocal: true,
@@ -180,8 +183,8 @@ describe("searchPaperCandidates", () => {
     });
 
     test("When the local search fails, then the fetcher results are still offered", async () => {
-        mockFailedApiCall("searchLocalProjectPaperCandidates", "boom");
-        mockApiCall("searchFetcherProjectPaperCandidates", { papers: [newPaper("Fetched")] });
+        mockFailedApi(searchLocalPaperCandidates);
+        mockApi(searchFetcherPaperCandidates, [newPaper("Fetched")]);
 
         const result = await searchPaperCandidates("query", PROJECT_ID, {
             includeLocal: true,
@@ -193,8 +196,8 @@ describe("searchPaperCandidates", () => {
     });
 
     test("When the fetcher search fails, then the local results are still offered", async () => {
-        mockApiCall("searchLocalProjectPaperCandidates", { papers: [localPaper("1")] });
-        mockFailedApiCall("searchFetcherProjectPaperCandidates", "boom");
+        mockApi(searchLocalPaperCandidates, [localPaper("1")]);
+        mockFailedApi(searchFetcherPaperCandidates);
 
         const result = await searchPaperCandidates("query", PROJECT_ID, {
             includeLocal: true,
@@ -206,8 +209,8 @@ describe("searchPaperCandidates", () => {
     });
 
     test("When both sources fail, then an error is reported and nothing is offered", async () => {
-        mockFailedApiCall("searchLocalProjectPaperCandidates", "boom");
-        mockFailedApiCall("searchFetcherProjectPaperCandidates", "boom");
+        mockFailedApi(searchLocalPaperCandidates);
+        mockFailedApi(searchFetcherPaperCandidates);
 
         const result = await searchPaperCandidates("query", PROJECT_ID, {
             includeLocal: true,
@@ -219,8 +222,8 @@ describe("searchPaperCandidates", () => {
     });
 
     test("When a search is cancelled, then no error is reported", async () => {
-        mockApiCall("searchLocalProjectPaperCandidates", { papers: [localPaper("1")] });
-        mockFailedApiCall("searchFetcherProjectPaperCandidates", "cancelled", "CANCELLED");
+        mockApi(searchLocalPaperCandidates, [localPaper("1")]);
+        mockFailedApi(searchFetcherPaperCandidates, "cancelled");
 
         const result = await searchPaperCandidates("query", PROJECT_ID, {
             includeLocal: true,
@@ -232,8 +235,8 @@ describe("searchPaperCandidates", () => {
     });
 
     test("When both sources fail, then the empty list is not blamed on the query", async () => {
-        mockFailedApiCall("searchLocalProjectPaperCandidates", "boom");
-        mockFailedApiCall("searchFetcherProjectPaperCandidates", "boom");
+        mockFailedApi(searchLocalPaperCandidates);
+        mockFailedApi(searchFetcherPaperCandidates);
 
         await searchPaperCandidates("query", PROJECT_ID, {
             includeLocal: true,
@@ -244,8 +247,8 @@ describe("searchPaperCandidates", () => {
     });
 
     test("When one source fails and the other finds nothing, then the empty list is not explained", async () => {
-        mockApiCall("searchLocalProjectPaperCandidates", { papers: [] });
-        mockFailedApiCall("searchFetcherProjectPaperCandidates", "boom");
+        mockApi(searchLocalPaperCandidates, []);
+        mockFailedApi(searchFetcherPaperCandidates);
 
         const result = await searchPaperCandidates("query", PROJECT_ID, {
             includeLocal: true,
@@ -267,7 +270,7 @@ describe("searchPaperCandidates", () => {
     });
 
     test("When the search returns papers, then no empty-result message is shown", async () => {
-        mockApiCall("searchLocalProjectPaperCandidates", { papers: [localPaper("1")] });
+        mockApi(searchLocalPaperCandidates, [localPaper("1")]);
 
         const result = await searchPaperCandidates("query", PROJECT_ID, {
             includeLocal: true,
@@ -286,57 +289,49 @@ describe("addPaperCandidates", () => {
     test("When a candidate is already in the database, then it is not created again", async () => {
         const summary = await addPaperCandidates([known], TARGET);
 
-        expect(client.createPaper).not.toHaveBeenCalled();
+        expect(createPaper).not.toHaveBeenCalled();
         expect(summary).toEqual({ added: 1, failed: [] });
     });
 
     test("When a candidate is added, then it lands in the requested project and stage", async () => {
         await addPaperCandidates([known], TARGET);
 
-        expect(client.addPaperToProject).toHaveBeenCalledWith({
-            paperId: "42",
-            projectId: PROJECT_ID,
-            stage: 3n,
-        });
+        expect(addPaperToProject).toHaveBeenCalledWith(PROJECT_ID, "42", 3n);
     });
 
     test("When a candidate is new, then it is created before being added", async () => {
-        mockApiCall("createPaper", Paper.create({ id: "created-1", title: "Fresh" }));
+        mockApi(createPaper, Paper.create({ id: "created-1", title: "Fresh" }));
 
         const summary = await addPaperCandidates([fresh], TARGET);
 
-        expect(client.createPaper).toHaveBeenCalledWith(fresh.paper);
-        expect(client.addPaperToProject).toHaveBeenCalledWith({
-            paperId: "created-1",
-            projectId: PROJECT_ID,
-            stage: 3n,
-        });
+        expect(createPaper).toHaveBeenCalledWith(fresh.paper);
+        expect(addPaperToProject).toHaveBeenCalledWith(PROJECT_ID, "created-1", 3n);
         expect(summary.added).toBe(1);
     });
 
     // Another user may create the same paper between the search and the add, so a paper that already
     // exists is what we wanted, not a failure.
     test("When creating a paper reports that it already exists, then it counts as success", async () => {
-        mockFailedApiCall("createPaper", "rpc failed", "ALREADY_EXISTS");
+        mockFailedApi(createPaper, "already-exists");
 
         const summary = await addPaperCandidates([fresh], TARGET);
 
         expect(summary).toEqual({ added: 1, failed: [] });
-        expect(client.addPaperToProject).toHaveBeenCalled();
+        expect(addPaperToProject).toHaveBeenCalled();
     });
 
     test("When creating a paper fails for another reason, then it is reported as a create failure", async () => {
-        mockFailedApiCall("createPaper", "rpc failed", "INTERNAL");
+        mockFailedApi(createPaper);
 
         const summary = await addPaperCandidates([fresh], TARGET);
 
         expect(summary).toEqual({ added: 0, failed: [{ candidate: fresh, step: "create" }] });
-        expect(client.addPaperToProject).not.toHaveBeenCalled();
+        expect(addPaperToProject).not.toHaveBeenCalled();
         expect(toast.error).toHaveBeenCalledWith("Paper 'Fresh' could not be created.");
     });
 
     test("When adding a paper fails, then it is reported as an add failure", async () => {
-        mockFailedApiCall("addPaperToProject", "boom");
+        mockFailedApi(addPaperToProject);
 
         const summary = await addPaperCandidates([known], TARGET);
 
@@ -346,7 +341,7 @@ describe("addPaperCandidates", () => {
 
     // Another user may add the same paper to the project between the search and the add.
     test("When the paper is already in the project, then it counts as added", async () => {
-        mockFailedApiCall("addPaperToProject", "rpc failed", "ALREADY_EXISTS");
+        mockFailedApi(addPaperToProject, "already-exists");
 
         const summary = await addPaperCandidates([known], TARGET);
 
@@ -358,13 +353,14 @@ describe("addPaperCandidates", () => {
         const first: PaperCandidate = { paper: localPaper("1"), key: "1", isNew: false };
         const second: PaperCandidate = { paper: localPaper("2"), key: "2", isNew: false };
         const third: PaperCandidate = { paper: localPaper("3"), key: "3", isNew: false };
-        (client.addPaperToProject as Mock)
+        vi.mocked(addPaperToProject)
             .mockClear()
-            .mockImplementation(({ paperId }) =>
-                paperId === "2"
-                    ? { response: Promise.reject(new Error("boom")) }
-                    : { response: Promise.resolve({}) },
-            );
+            .mockImplementation(async (_projectId, paperId) => {
+                if (paperId === "2") {
+                    throw new ApiError("unknown", "");
+                }
+                return Project_Paper.create();
+            });
 
         const summary = await addPaperCandidates([first, second, third], TARGET);
 
@@ -375,13 +371,14 @@ describe("addPaperCandidates", () => {
     test("When only some candidates land, then the success message counts those", async () => {
         const first: PaperCandidate = { paper: localPaper("1"), key: "1", isNew: false };
         const second: PaperCandidate = { paper: localPaper("2"), key: "2", isNew: false };
-        (client.addPaperToProject as Mock)
+        vi.mocked(addPaperToProject)
             .mockClear()
-            .mockImplementation(({ paperId }) =>
-                paperId === "2"
-                    ? { response: Promise.reject(new Error("boom")) }
-                    : { response: Promise.resolve({}) },
-            );
+            .mockImplementation(async (_projectId, paperId) => {
+                if (paperId === "2") {
+                    throw new ApiError("unknown", "");
+                }
+                return Project_Paper.create();
+            });
 
         await addPaperCandidates([first, second], TARGET);
 
@@ -398,7 +395,7 @@ describe("addPaperCandidates", () => {
     });
 
     test("When no candidate lands, then no success message is shown", async () => {
-        mockFailedApiCall("addPaperToProject", "boom");
+        mockFailedApi(addPaperToProject);
 
         await addPaperCandidates([known], TARGET);
 
@@ -409,7 +406,7 @@ describe("addPaperCandidates", () => {
         const summary = await addPaperCandidates([], TARGET);
 
         expect(summary).toEqual({ added: 0, failed: [] });
-        expect(client.addPaperToProject).not.toHaveBeenCalled();
+        expect(addPaperToProject).not.toHaveBeenCalled();
         expect(toast.success).not.toHaveBeenCalled();
     });
 });

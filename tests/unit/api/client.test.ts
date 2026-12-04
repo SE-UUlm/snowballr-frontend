@@ -10,14 +10,11 @@ import { call } from "#lib/api/grpc.js";
 import type * as ClientModule from "#lib/api/client.js";
 import type * as PublicEnv from "$app/env/public";
 
-// setupTest.ts mocks the client for all other tests. These tests send real calls through the
-// grpc-web transport and only replace `fetch`.
-vi.unmock("#lib/api/client.js");
-
+// These tests send real calls through the grpc-web transport and only replace `fetch`.
 let api: typeof ClientModule;
 
 /**
- * Replaces the public env that client.ts reads when it is loaded. setupTest.ts mocks it as empty.
+ * Replaces the public env that client.ts reads when it is loaded. setupTest.ts mocks it with a placeholder.
  *
  * @param baseUrl - The value of PUBLIC_API_BASE_URL
  */

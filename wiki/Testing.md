@@ -102,33 +102,43 @@ instead of classes or text content.
 After opening a dialog or an alert dialog, `await waitForDialogFocus();` before typing into it. The dialog moves the
 focus into itself one animation frame after it opens, and keystrokes typed before that frame are lost.
 
-Sometimes, it is necessary to test the interaction with the backend. For this, we mock API calls. The mocks replace
-the generated client in `#lib/api/client.js`, so the functions of the API layer (see
-[Backend Access](https://github.com/SE-UUlm/snowballr-frontend/wiki/Contributing#backend-access)) run unchanged in
-tests.
+Sometimes, it is necessary to test the interaction with the backend. For this, we mock the domain functions of the API
+layer (see [Backend Access](https://github.com/SE-UUlm/snowballr-frontend/wiki/Contributing#backend-access)), never
+the transport underneath. A domain module can then switch from gRPC to REST without touching the tests that use it.
 
-For successful API calls, we can use the `mockApiCall` function to mock the API call and return a successful response.
-For example, to mock a successful API call to the `getAllUsers` endpoint, you can use the following code:
+`tests/setupTest.ts` replaces every async function of the domain modules with a mock. Some return a default, e.g.
+`getCurrentUser` returns `Users.johnDoe`; every other one rejects with an `ApiError` of kind `"unknown"`, as an
+unexpected backend call would. Override them in your test with the helpers from `#tests/setupTest.js`, passing the
+domain function as imported from its module. The value is typed by the function's return type.
 
-```ts
-mockApiCall("getAllUsers", {
-  users: [Users.johnDoe, Users.janeDoe, Users.henryMoore],
-});
-```
-
-For failed API calls, we can use the `mockFailedApiCall` function to mock the API call and return an error response.
-For example, to mock a failed API call to the `getAllUsers` endpoint, you can use the following code:
+To make a function resolve, use `mockApi`. It returns the mock, so you can check how the function was called:
 
 ```ts
-mockFailedApiCall("getAllUsers");
+import { listCriteria } from "#lib/api/criterion.js";
+
+const listCriteriaCall = mockApi(listCriteria, [criterion]);
+// ...
+expect(listCriteriaCall).toHaveBeenCalledExactlyOnceWith(projectId);
 ```
 
-Without a code, the call rejects with a plain `Error`, which the API layer reports as kind `"unknown"`. To test how a
-specific failure is handled, pass the gRPC status code by name as the third argument:
+To make a function fail, use `mockFailedApi`. It rejects with an `ApiError`, by default of kind `"unknown"`. To test
+how a specific failure is handled, pass its kind and, if the message matters, the message:
 
 ```ts
-mockFailedApiCall("register", "email already in use", "ALREADY_EXISTS");
+mockFailedApi(listCriteria);
+mockFailedApi(register, "already-exists");
 ```
+
+To act while a request is still in flight, use `mockPendingApi`. It returns the mock and a `resolve` function:
+
+```ts
+const { call, resolve } = mockPendingApi(isPaperOnReadingList);
+// ...
+resolve(true);
+```
+
+The unit tests of the domain modules themselves (`tests/unit/api/`) are the only tests that mock the gRPC client. They
+use `tests/unit/api/grpc-client-mock.ts`, whose header shows how a test file sets it up.
 
 ## End-to-End Tests
 

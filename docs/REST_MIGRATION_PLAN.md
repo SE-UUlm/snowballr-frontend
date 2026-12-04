@@ -52,15 +52,15 @@ Tracked by [#831](https://github.com/SE-UUlm/snowballr-frontend/issues/831).
 Today `mockApiCall`, `mockFailedApiCall` and `mockPendingApiCall` in `tests/setupTest.ts` are keyed on
 `ISnowballRClient` method names, and 72 files under `tests/` import the gRPC packages.
 
-- [ ] Add a typed helper that mocks a domain function (e.g. `mockApi(getProject, value)`), one that makes it reject
+- [x] Add a typed helper that mocks a domain function (e.g. `mockApi(getProject, value)`), one that makes it reject
       with an `ApiError` of a given kind, and a pending variant
-- [ ] Move the base mock in `tests/setupTest.ts` from the client methods to the domain functions, keeping its defaults
-- [ ] Migrate the integration tests and the route loader and model unit tests to it
-- [ ] Move the gRPC client mock into a helper used only by the API module unit tests (`tests/unit/api/`); they keep
+- [x] Move the base mock in `tests/setupTest.ts` from the client methods to the domain functions, keeping its defaults
+- [x] Migrate the integration tests and the route loader and model unit tests to it
+- [x] Move the gRPC client mock into a helper used only by the API module unit tests (`tests/unit/api/`); they keep
       testing the gRPC transport until step 5 moves each to a fake `fetch`
-- [ ] Remove `mockApiCall`, `mockFailedApiCall`, `mockPendingApiCall`, `getReturnValue`, `mockUnaryCall` and the
+- [x] Remove `mockApiCall`, `mockFailedApiCall`, `mockPendingApiCall`, `getReturnValue`, `mockUnaryCall` and the
       client mock from `tests/setupTest.ts`
-- [ ] Update wiki/Testing.md and `AGENTS.md`
+- [x] Update wiki/Testing.md and `AGENTS.md`
 
 ## Step 2: E2E against the real backend
 

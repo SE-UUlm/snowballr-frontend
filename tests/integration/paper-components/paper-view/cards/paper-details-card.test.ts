@@ -1,14 +1,15 @@
 import PaperDetailsCard from "#lib/components/composites/paper-components/paper-view/cards/PaperDetailsCard.svelte";
 import { render, screen, waitFor } from "@testing-library/svelte";
 import { describe, expect, test } from "vitest";
-import { loading, createPaper, createProjectPaper } from "#tests/model-builder.js";
+import { loading, createPaper as buildPaper, createProjectPaper } from "#tests/model-builder.js";
 import {
     mockIsProjectArchivedContext,
     waitForComponentLoading,
 } from "#tests/integration/test-helper.js";
 import userEvent from "@testing-library/user-event";
-import { mockApiCall, mockFailedApiCall } from "#tests/setupTest.js";
-import { type ISnowballRClient } from "@se-uulm/snowballr-grpc-client/main.client";
+import { mockApi, mockFailedApi } from "#tests/setupTest.js";
+import { addPaperToProject } from "#lib/api/project-paper.js";
+import { createPaper, updatePaperDetails } from "#lib/api/paper.js";
 import { Paper } from "@se-uulm/snowballr-grpc-client/paper";
 
 /** The project stage a created paper should land in, as the route would supply it. */
@@ -31,7 +32,7 @@ function changedDetails(paper: Paper) {
 
 describe("PaperDetailsCard", () => {
     test("When props are provided, then component is shown", async () => {
-        const paper = createPaper();
+        const paper = buildPaper();
 
         render(PaperDetailsCard, {
             target: document.body,
@@ -74,7 +75,7 @@ describe("PaperDetailsCard", () => {
 
     test("When show more information button is pressed, then additional details are shown", async () => {
         const user = userEvent.setup();
-        const paper = createPaper();
+        const paper = buildPaper();
 
         render(PaperDetailsCard, {
             target: document.body,
@@ -113,7 +114,7 @@ describe("PaperDetailsCard", () => {
 
     test("When edit mode is toggled, then paper details are in edit mode", async () => {
         const user = userEvent.setup();
-        const paper = createPaper();
+        const paper = buildPaper();
 
         render(PaperDetailsCard, {
             target: document.body,
@@ -173,7 +174,7 @@ describe("PaperDetailsCard", () => {
     });
 
     test("When editMode is not allowed, then edit buttons are not shown", async () => {
-        const paper = createPaper();
+        const paper = buildPaper();
 
         render(PaperDetailsCard, {
             target: document.body,
@@ -195,7 +196,7 @@ describe("PaperDetailsCard", () => {
     });
 
     test("When paper is loading, then skeletons are shown", async () => {
-        const paper = createPaper();
+        const paper = buildPaper();
 
         render(PaperDetailsCard, {
             target: document.body,
@@ -212,14 +213,14 @@ describe("PaperDetailsCard", () => {
     });
 
     describe.each([
-        { creationTarget: undefined, apiMethod: "updatePaper" as keyof ISnowballRClient },
-        { creationTarget: CREATION_TARGET, apiMethod: "createPaper" as keyof ISnowballRClient },
-    ])("Save paper changes using $apiMethod API call", ({ creationTarget, apiMethod }) => {
+        { creationTarget: undefined, name: "updatePaperDetails", saveFunction: updatePaperDetails },
+        { creationTarget: CREATION_TARGET, name: "createPaper", saveFunction: createPaper },
+    ])("Save paper changes using $name", ({ creationTarget, saveFunction }) => {
         test("When paper is changed, then the API call is invoked", async () => {
             const user = userEvent.setup();
-            const paper = createPaper();
-            const mockCall = mockApiCall(apiMethod, paper);
-            const mockSecondCall = mockApiCall("addPaperToProject", createProjectPaper());
+            const paper = buildPaper();
+            const mockCall = mockApi(saveFunction, paper);
+            const mockSecondCall = mockApi(addPaperToProject, createProjectPaper());
 
             render(PaperDetailsCard, {
                 target: document.body,
@@ -255,9 +256,9 @@ describe("PaperDetailsCard", () => {
 
         test("When save paper changes button is clicked without changes present, then the API call isn't invoked", async () => {
             const user = userEvent.setup();
-            const paper = createPaper();
-            const mockCall = mockApiCall(apiMethod, paper);
-            const mockSecondCall = mockApiCall("addPaperToProject", createProjectPaper());
+            const paper = buildPaper();
+            const mockCall = mockApi(saveFunction, paper);
+            const mockSecondCall = mockApi(addPaperToProject, createProjectPaper());
 
             render(PaperDetailsCard, {
                 target: document.body,
@@ -285,9 +286,9 @@ describe("PaperDetailsCard", () => {
 
         test("When the paper is changed with an invalid year value, then the API call isn't invoked", async () => {
             const user = userEvent.setup();
-            const paper = createPaper();
-            const mockCall = mockApiCall(apiMethod, paper);
-            const mockSecondCall = mockApiCall("addPaperToProject", createProjectPaper());
+            const paper = buildPaper();
+            const mockCall = mockApi(saveFunction, paper);
+            const mockSecondCall = mockApi(addPaperToProject, createProjectPaper());
 
             render(PaperDetailsCard, {
                 target: document.body,
@@ -320,8 +321,8 @@ describe("PaperDetailsCard", () => {
 
         test("When the API method call fails, then the save button is not disabled", async () => {
             const user = userEvent.setup();
-            const paper = createPaper();
-            const mockCall = mockFailedApiCall(apiMethod);
+            const paper = buildPaper();
+            const mockCall = mockFailedApi(saveFunction);
 
             render(PaperDetailsCard, {
                 target: document.body,
@@ -355,9 +356,9 @@ describe("PaperDetailsCard", () => {
 
     test("When a paper is created, then it is added to the stage the card was given", async () => {
         const user = userEvent.setup();
-        const paper = createPaper();
-        mockApiCall("createPaper", paper);
-        const addPaperToProject = mockApiCall("addPaperToProject", createProjectPaper());
+        const paper = buildPaper();
+        mockApi(createPaper, paper);
+        const addPaperCall = mockApi(addPaperToProject, createProjectPaper());
 
         render(PaperDetailsCard, {
             target: document.body,
@@ -375,18 +376,18 @@ describe("PaperDetailsCard", () => {
         await user.type(screen.getByTestId("toggleable-input-title"), " - Changed");
         await user.click(screen.getByTestId("save-paper-changes-btn"));
 
-        await waitFor(() => expect(addPaperToProject).toHaveBeenCalledTimes(1));
-        expect(addPaperToProject).toHaveBeenCalledWith({
-            paperId: paper.id,
-            projectId: CREATION_TARGET.projectId,
-            stage: CREATION_TARGET.stage,
-        });
+        await waitFor(() => expect(addPaperCall).toHaveBeenCalledTimes(1));
+        expect(addPaperCall).toHaveBeenCalledWith(
+            CREATION_TARGET.projectId,
+            paper.id,
+            CREATION_TARGET.stage,
+        );
     });
 
-    test("When the details of a paper are saved, then they are sent with a mask that names each of them", async () => {
+    test("When the details of a paper are saved, then each of them is sent", async () => {
         const user = userEvent.setup();
-        const paper = createPaper();
-        const updatePaperCall = mockApiCall("updatePaper", paper);
+        const paper = buildPaper();
+        const updatePaperCall = mockApi(updatePaperDetails, paper);
 
         render(PaperDetailsCard, {
             target: document.body,
@@ -404,28 +405,15 @@ describe("PaperDetailsCard", () => {
         await user.click(screen.getByTestId("save-paper-changes-btn"));
 
         await waitFor(() => expect(updatePaperCall).toHaveBeenCalledTimes(1));
-        expect(updatePaperCall).toHaveBeenCalledWith({
-            paper: Paper.create(changedDetails(paper)),
-            mask: {
-                paths: [
-                    "paper.external_ids",
-                    "paper.title",
-                    "paper.abstrakt",
-                    "paper.year",
-                    "paper.publisher",
-                    "paper.publication_name",
-                    "paper.publication_type",
-                    "paper.authors",
-                ],
-            },
-        });
+        const { id, ...details } = changedDetails(paper);
+        expect(updatePaperCall).toHaveBeenCalledWith(id, details);
     });
 
     test("When a paper is created, then its details are sent", async () => {
         const user = userEvent.setup();
-        const paper = createPaper();
-        const createPaperCall = mockApiCall("createPaper", paper);
-        mockApiCall("addPaperToProject", createProjectPaper());
+        const paper = buildPaper();
+        const createPaperCall = mockApi(createPaper, paper);
+        mockApi(addPaperToProject, createProjectPaper());
 
         render(PaperDetailsCard, {
             target: document.body,
@@ -444,14 +432,14 @@ describe("PaperDetailsCard", () => {
         await user.click(screen.getByTestId("save-paper-changes-btn"));
 
         await waitFor(() => expect(createPaperCall).toHaveBeenCalledTimes(1));
-        expect(createPaperCall).toHaveBeenCalledWith(Paper.create(changedDetails(paper)));
+        expect(createPaperCall).toHaveBeenCalledWith(changedDetails(paper));
     });
 
     test("When the addPaperToProject API call fails in creation mode, then the save button is not disabled", async () => {
         const user = userEvent.setup();
-        const paper = createPaper();
-        const mockCall = mockApiCall("createPaper", paper);
-        const mockSecondCall = mockFailedApiCall("addPaperToProject");
+        const paper = buildPaper();
+        const mockCall = mockApi(createPaper, paper);
+        const mockSecondCall = mockFailedApi(addPaperToProject);
 
         render(PaperDetailsCard, {
             target: document.body,
@@ -484,7 +472,7 @@ describe("PaperDetailsCard", () => {
     });
 
     test("When the component is in creation mode, then the edit button is not shown", async () => {
-        const paper = createPaper();
+        const paper = buildPaper();
 
         render(PaperDetailsCard, {
             target: document.body,
@@ -501,7 +489,7 @@ describe("PaperDetailsCard", () => {
     });
 
     test("When the project of the project paper is archived, then the edit button is not shown", async () => {
-        const paper = createPaper();
+        const paper = buildPaper();
 
         render(PaperDetailsCard, {
             target: document.body,

@@ -2,7 +2,8 @@ import { describe, expect, test } from "vitest";
 import { render, screen, waitFor } from "@testing-library/svelte";
 import { Projects } from "#tests/example-data.js";
 import userEvent, { type UserEvent } from "@testing-library/user-event";
-import { mockApiCall, mockFailedApiCall } from "#tests/setupTest.js";
+import { mockApi, mockFailedApi } from "#tests/setupTest.js";
+import { deleteProject } from "#lib/api/project.js";
 import { loading } from "#tests/model-builder.js";
 import DeleteProjectSettings from "#lib/components/composites/settings/project-settings/general/DeleteProjectSettings.svelte";
 
@@ -55,7 +56,7 @@ describe("DeleteProjectSettings", () => {
 
     test("When the correct project name is entered, then the submit button is enabled and clicking it calls the deleteProject API", async () => {
         const user = userEvent.setup();
-        const mockDeleteProject = mockApiCall("softDeleteProject", {});
+        const mockDeleteProject = mockApi(deleteProject, undefined);
 
         render(DeleteProjectSettings, {
             target: document.body,
@@ -116,7 +117,7 @@ describe("DeleteProjectSettings", () => {
 
     test("When deleting the project fails, then an error message is shown", async () => {
         const user = userEvent.setup();
-        mockFailedApiCall("softDeleteProject");
+        mockFailedApi(deleteProject);
 
         render(DeleteProjectSettings, {
             target: document.body,
