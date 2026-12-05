@@ -1,6 +1,6 @@
 /* Test setup file, inspired by https://github.com/wd-David/svelte-component-test-recipes?tab=readme-ov-file#setuptestts */
 import * as matchers from "@testing-library/jest-dom/matchers";
-import { beforeEach, expect, type Mock, vi } from "vitest";
+import { afterEach, beforeEach, expect, type Mock, vi } from "vitest";
 import * as environment from "$app/env";
 import * as navigation from "$app/navigation";
 import { ApiError, type ApiErrorKind } from "#lib/api/errors.js";
@@ -108,17 +108,51 @@ type ApiFunction = (...args: any[]) => Promise<unknown>;
 
 /** The mocks of all domain functions, see {@link mockApiModule}. */
 const apiMocks: Mock[] = [];
+/** The domain functions called without a mock since the last check. */
+const unmockedCalls: string[] = [];
+/** The name of the test that ran last, to blame calls that arrive after it finished. */
+let previousTestName: string | undefined;
+
+/**
+ * Takes the unmocked calls recorded so far and forgets them.
+ *
+ * @returns The names of the called functions, each once, or `undefined` if there were none
+ */
+function takeUnmockedCalls(): string | undefined {
+    const names = [...new Set(unmockedCalls)].join(", ");
+    unmockedCalls.length = 0;
+    return names === "" ? undefined : names;
+}
 
 // Each test mocks the backend calls it expects itself, and nothing carries over from the test before.
 beforeEach(() => {
     for (const mock of apiMocks) {
         mock.mockReset();
     }
+    // A call that arrives between two tests comes from work the previous test left running, e.g. an
+    // effect or a timer. It fails this test, but names the test that caused it. A call that arrives
+    // later still, while this test runs, is blamed on this test: nothing tells the two apart.
+    const lateCalls = takeUnmockedCalls();
+    if (lateCalls !== undefined) {
+        throw new Error(
+            `Backend functions were called without a mock after the test "${previousTestName}" ` +
+                `finished: ${lateCalls}`,
+        );
+    }
+});
+
+// A call nobody mocked would only reject, which a test can easily miss, so it fails the test.
+afterEach(() => {
+    previousTestName = expect.getState().currentTestName;
+    const calls = takeUnmockedCalls();
+    if (calls !== undefined) {
+        throw new Error(`The test called backend functions it didn't mock: ${calls}`);
+    }
 });
 
 /**
  * Replaces every async function of a domain module with a mock that rejects with an
- * {@link ApiError} of kind `"unknown"`, like a backend call nobody expected. Tests mock the calls
+ * {@link ApiError} of kind `"unknown"`, like a backend call nobody expected, and fails the test. Tests mock the calls
  * they expect with the helpers below. The module's other exports, e.g. `emptyProject`, stay real.
  *
  * @param module - The real domain module
@@ -129,6 +163,7 @@ function mockApiModule<M extends object>(module: M): M {
     for (const [name, value] of Object.entries(module as Record<string, unknown>)) {
         if (Object.prototype.toString.call(value) === "[object AsyncFunction]") {
             const mock = vi.fn(async () => {
+                unmockedCalls.push(name);
                 throw new ApiError("unknown", `${name} is not mocked`);
             });
             apiMocks.push(mock);
