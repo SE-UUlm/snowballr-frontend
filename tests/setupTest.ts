@@ -3,15 +3,6 @@ import * as matchers from "@testing-library/jest-dom/matchers";
 import { beforeEach, expect, type Mock, vi } from "vitest";
 import * as environment from "$app/env";
 import * as navigation from "$app/navigation";
-import {
-    createPaper,
-    createProject,
-    createProjectPaper,
-    createReview,
-    createUser,
-} from "#tests/model-builder.js";
-import { Criteria, Members, Papers, ProjectPapers, Projects, Users } from "#tests/example-data.js";
-import { AuthenticationStatus, PaperDecision } from "#lib/api/types.js";
 import { ApiError, type ApiErrorKind } from "#lib/api/errors.js";
 import ResizeObserver from "resize-observer-polyfill";
 
@@ -115,117 +106,58 @@ global.ResizeObserver = ResizeObserver;
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type ApiFunction = (...args: any[]) => Promise<unknown>;
 
-/** Default results of a domain module's functions, keyed by function name. */
-type ApiDefaults<M> = {
-    [K in keyof M]?: M[K] extends (...args: infer A) => Promise<infer R>
-        ? (...args: A) => R
-        : never;
-};
+/** The mocks of all domain functions, see {@link mockApiModule}. */
+const apiMocks: Mock[] = [];
+
+// Each test mocks the backend calls it expects itself, and nothing carries over from the test before.
+beforeEach(() => {
+    for (const mock of apiMocks) {
+        mock.mockReset();
+    }
+});
 
 /**
- * Replaces every async function of a domain module with a mock. A function with a default returns
- * it, every other one rejects with an {@link ApiError} of kind `"unknown"`, like a backend call
- * nobody expected. The module's other exports, e.g. `emptyProject`, stay real.
+ * Replaces every async function of a domain module with a mock that rejects with an
+ * {@link ApiError} of kind `"unknown"`, like a backend call nobody expected. Tests mock the calls
+ * they expect with the helpers below. The module's other exports, e.g. `emptyProject`, stay real.
  *
  * @param module - The real domain module
- * @param defaults - The results of the functions that should succeed by default
  * @returns The mocked module
  */
-function mockApiModule<M extends object>(module: M, defaults: ApiDefaults<M> = {}): M {
+function mockApiModule<M extends object>(module: M): M {
     const mocked: Record<string, unknown> = { ...(module as Record<string, unknown>) };
     for (const [name, value] of Object.entries(module as Record<string, unknown>)) {
-        if (Object.prototype.toString.call(value) !== "[object AsyncFunction]") {
-            continue;
-        }
-        const result = (defaults as Record<string, ((...args: unknown[]) => unknown) | undefined>)[
-            name
-        ];
-        mocked[name] = vi.fn(async (...args: unknown[]) => {
-            if (result === undefined) {
+        if (Object.prototype.toString.call(value) === "[object AsyncFunction]") {
+            const mock = vi.fn(async () => {
                 throw new ApiError("unknown", `${name} is not mocked`);
-            }
-            return result(...args);
-        });
+            });
+            apiMocks.push(mock);
+            mocked[name] = mock;
+        }
     }
     return mocked as M;
 }
 
-// The base mock of the backend API. Override it in your tests with `mockApi`, `mockFailedApi` and
-// `mockPendingApi`; only the defaults that many tests rely on live here.
-vi.mock("#lib/api/auth.js", async (importOriginal) =>
-    mockApiModule(await importOriginal<typeof import("#lib/api/auth.js")>(), {
-        getAuthenticationStatus: () => AuthenticationStatus.AUTHENTICATED,
-    }),
-);
-vi.mock("#lib/api/user.js", async (importOriginal) =>
-    mockApiModule(await importOriginal<typeof import("#lib/api/user.js")>(), {
-        getCurrentUser: () => Users.johnDoe,
-        getUserById: (userId) => createUser({ id: userId }),
-    }),
-);
-vi.mock("#lib/api/project.js", async (importOriginal) =>
-    mockApiModule(await importOriginal<typeof import("#lib/api/project.js")>(), {
-        getProject: (projectId) => createProject({ id: projectId }),
-        listProjectsForUser: () => Object.values(Projects),
-        listArchivedProjectsForUser: () => [Object.values(Projects).at(-1)!],
-    }),
-);
-vi.mock("#lib/api/paper.js", async (importOriginal) =>
-    mockApiModule(await importOriginal<typeof import("#lib/api/paper.js")>(), {
-        getPaper: (paperId) => createPaper({ id: paperId }),
-        getForwardReferencedPapers: () => Object.values(Papers).slice(0, 3),
-        getBackwardReferencedPapers: () => Object.values(Papers).slice(0, 3),
-    }),
-);
-vi.mock("#lib/api/review.js", async (importOriginal) =>
-    mockApiModule(await importOriginal<typeof import("#lib/api/review.js")>(), {
-        createReview: (_projectPaperId, decision, selectedCriteriaIds) =>
-            createReview({ decision, selectedCriteriaIds }),
-    }),
-);
-vi.mock("#lib/api/criterion.js", async (importOriginal) =>
-    mockApiModule(await importOriginal<typeof import("#lib/api/criterion.js")>(), {
-        listCriteria: () => Object.values(Criteria),
-    }),
-);
+// The base mock of the backend API: no domain function succeeds unless a test mocks it with
+// `mockApi`, `mockFailedApi` or `mockPendingApi`. `vi.mock` is hoisted, so each module is listed.
+vi.mock("#lib/api/auth.js", async (importOriginal) => mockApiModule(await importOriginal()));
+vi.mock("#lib/api/user.js", async (importOriginal) => mockApiModule(await importOriginal()));
+vi.mock("#lib/api/project.js", async (importOriginal) => mockApiModule(await importOriginal()));
+vi.mock("#lib/api/paper.js", async (importOriginal) => mockApiModule(await importOriginal()));
+vi.mock("#lib/api/review.js", async (importOriginal) => mockApiModule(await importOriginal()));
+vi.mock("#lib/api/criterion.js", async (importOriginal) => mockApiModule(await importOriginal()));
 vi.mock("#lib/api/project-paper.js", async (importOriginal) =>
-    mockApiModule(await importOriginal<typeof import("#lib/api/project-paper.js")>(), {
-        listProjectPapers: () => Object.values(ProjectPapers),
-        getNextPaper: (projectPaperId) => createProjectPaper({ id: projectPaperId }),
-        getPreviousPaper: (projectPaperId) => createProjectPaper({ id: projectPaperId }),
-        getNextPaperToReview: (projectPaperId) => createProjectPaper({ id: projectPaperId }),
-        getPapersToReview: () =>
-            Object.values(ProjectPapers).filter((paper) =>
-                [PaperDecision.UNREVIEWED, PaperDecision.IN_REVIEW].includes(paper.decision),
-            ),
-    }),
+    mockApiModule(await importOriginal()),
 );
 vi.mock("#lib/api/project-member.js", async (importOriginal) =>
-    mockApiModule(await importOriginal<typeof import("#lib/api/project-member.js")>(), {
-        getProjectMembers: () => Object.values(Members),
-    }),
+    mockApiModule(await importOriginal()),
 );
-vi.mock("#lib/api/invitation.js", async (importOriginal) =>
-    mockApiModule(await importOriginal<typeof import("#lib/api/invitation.js")>(), {
-        getPendingInvitations: () => [Object.values(Users).at(0)!],
-    }),
-);
+vi.mock("#lib/api/invitation.js", async (importOriginal) => mockApiModule(await importOriginal()));
 vi.mock("#lib/api/reading-list.js", async (importOriginal) =>
-    mockApiModule(await importOriginal<typeof import("#lib/api/reading-list.js")>(), {
-        getReadingList: () => Object.values(Papers),
-        isPaperOnReadingList: () => false,
-    }),
+    mockApiModule(await importOriginal()),
 );
-vi.mock("#lib/api/fetcher.js", async (importOriginal) =>
-    mockApiModule(await importOriginal<typeof import("#lib/api/fetcher.js")>(), {
-        getAvailableFetchers: () => [],
-    }),
-);
-vi.mock("#lib/api/export.js", async (importOriginal) =>
-    mockApiModule(await importOriginal<typeof import("#lib/api/export.js")>(), {
-        getAvailableExportFormats: () => ["JSON", "XML", "CSV"],
-    }),
-);
+vi.mock("#lib/api/fetcher.js", async (importOriginal) => mockApiModule(await importOriginal()));
+vi.mock("#lib/api/export.js", async (importOriginal) => mockApiModule(await importOriginal()));
 
 /**
  * Resets the mock behind a domain function, which the base mock above put there, including results

@@ -8,6 +8,7 @@ import { exportProject, getAvailableExportFormats } from "#lib/api/export.js";
 
 describe("ExportProjectSettings", () => {
     test("When all props are provided, then it renders correctly", async () => {
+        mockApi(getAvailableExportFormats, ["JSON", "CSV"]);
         render(ExportProjectSettings, {
             target: document.body,
             props: {

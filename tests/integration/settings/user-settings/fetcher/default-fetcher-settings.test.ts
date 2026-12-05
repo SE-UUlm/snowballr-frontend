@@ -78,6 +78,7 @@ describe("DefaultFetcherSettings", () => {
     });
 
     test("When loading the default fetchers fails, then an error is shown", async () => {
+        mockApi(getAvailableFetchers, [fetcher]);
         mockFailedApi(getUserSettings);
 
         render(DefaultFetcherSettings, { target: document.body });

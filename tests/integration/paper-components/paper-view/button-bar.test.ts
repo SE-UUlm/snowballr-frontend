@@ -1,5 +1,5 @@
 import { render, screen } from "@testing-library/svelte";
-import { describe, expect, test } from "vitest";
+import { beforeEach, describe, expect, test } from "vitest";
 import ButtonBar from "#lib/components/composites/paper-components/paper-view/ButtonBar.svelte";
 import {
     createProject,
@@ -10,8 +10,17 @@ import {
 } from "#tests/model-builder.js";
 import { mockUserContext } from "#tests/integration/test-helper.js";
 import { reviewMode } from "#lib/global-state/review-mode-state.svelte.js";
+import { mockApi } from "#tests/setupTest.js";
+import { getNextPaper, getNextPaperToReview, getPreviousPaper } from "#lib/api/project-paper.js";
 
 describe("ButtonBar", () => {
+    // The navigation buttons look up the neighbouring papers as soon as they render.
+    beforeEach(() => {
+        mockApi(getPreviousPaper, createProjectPaper());
+        mockApi(getNextPaper, createProjectPaper());
+        mockApi(getNextPaperToReview, createProjectPaper());
+    });
+
     test("When the user is not in the review mode, then no decision buttons are shown", async () => {
         reviewMode.isActivated = false;
 

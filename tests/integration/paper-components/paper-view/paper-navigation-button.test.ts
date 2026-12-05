@@ -18,6 +18,7 @@ vi.mock("svelte-sonner", () => ({
 
 describe("PaperNavigationButton", () => {
     test("When button has direction 'left', then aria-label and tooltip is 'Previous Paper'", async () => {
+        mockApi(getPreviousPaper, createProjectPaper());
         render(PaperNavigationButton, {
             target: document.body,
             props: {
@@ -60,6 +61,7 @@ describe("PaperNavigationButton", () => {
     });
 
     test("When button has direction 'right', then aria-label and tooltip is 'Next Paper'", async () => {
+        mockApi(getNextPaper, createProjectPaper());
         render(PaperNavigationButton, {
             target: document.body,
             props: {
@@ -121,11 +123,7 @@ describe("PaperNavigationButton", () => {
     });
 
     describe("When prefetching the neighboring paper", () => {
-        const getNextPaperMock = vi.mocked(getNextPaper);
-        let defaultGetNextPaper: ReturnType<typeof getNextPaperMock.getMockImplementation>;
-
         beforeEach(() => {
-            defaultGetNextPaper = getNextPaperMock.getMockImplementation();
             reviewMode.isActivated = false;
             projectPaperLoading.isLoading = false;
             vi.mocked(toast.error).mockClear();
@@ -133,7 +131,6 @@ describe("PaperNavigationButton", () => {
         });
 
         afterEach(() => {
-            getNextPaperMock.mockImplementation(defaultGetNextPaper!);
             vi.restoreAllMocks();
         });
 
@@ -186,7 +183,7 @@ describe("PaperNavigationButton", () => {
 
         test("When the paper changes before its next paper is loaded, then the late response is ignored", async () => {
             const resolveNextPaperOf = new Map<string, (paper: Project_Paper) => void>();
-            getNextPaperMock
+            vi.mocked(getNextPaper)
                 .mockClear()
                 .mockImplementation(
                     (projectPaperId) =>

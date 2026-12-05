@@ -1,5 +1,5 @@
 import { render, screen, within } from "@testing-library/svelte";
-import { describe, expect, test } from "vitest";
+import { beforeEach, describe, expect, test } from "vitest";
 import ProjectPaperView from "#lib/components/composites/paper-components/paper-view/ProjectPaperView.svelte";
 import {
     createProject,
@@ -22,8 +22,19 @@ import { Criteria, Reviews } from "#tests/example-data.js";
 import { reviewMode } from "#lib/global-state/review-mode-state.svelte.js";
 import type { UserContext } from "#lib/custom-context/user-context.js";
 import { PaperDecision } from "@se-uulm/snowballr-grpc-client/project";
+import { mockApi } from "#tests/setupTest.js";
+import { getNextPaper, getNextPaperToReview, getPreviousPaper } from "#lib/api/project-paper.js";
+import { isPaperOnReadingList } from "#lib/api/reading-list.js";
 
 describe("ProjectPaperView", () => {
+    // The navigation buttons look up the neighbouring papers as soon as they render.
+    beforeEach(() => {
+        mockApi(getPreviousPaper, createProjectPaper());
+        mockApi(getNextPaper, createProjectPaper());
+        mockApi(getNextPaperToReview, createProjectPaper());
+        mockApi(isPaperOnReadingList, false);
+    });
+
     test("When the user already reviewed this paper but is in review mode, then the decision is shown", async () => {
         reviewMode.isActivated = true;
 

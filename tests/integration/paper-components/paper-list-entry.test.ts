@@ -122,6 +122,10 @@ describe("PaperListEntryComponent", () => {
 
     test("When review information are provided and should be shown, then the paper list entry is completely shown with review information", async () => {
         reviewMode.isActivated = false;
+        mockApi(
+            getUserById,
+            createUser({ id: Reviews.demoReview1.userId, firstName: "John", lastName: "Doe" }),
+        );
 
         render(PaperEntry, {
             props: {

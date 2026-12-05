@@ -54,7 +54,8 @@ Today `mockApiCall`, `mockFailedApiCall` and `mockPendingApiCall` in `tests/setu
 
 - [x] Add a typed helper that mocks a domain function (e.g. `mockApi(getProject, value)`), one that makes it reject
       with an `ApiError` of a given kind, and a pending variant
-- [x] Move the base mock in `tests/setupTest.ts` from the client methods to the domain functions, keeping its defaults
+- [x] Move the base mock in `tests/setupTest.ts` from the client methods to the domain functions, without default
+      results and reset before each test
 - [x] Migrate the integration tests and the route loader and model unit tests to it
 - [x] Move the gRPC client mock into a helper used only by the API module unit tests (`tests/unit/api/`); they keep
       testing the gRPC transport until step 5 moves each to a fake `fetch`

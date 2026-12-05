@@ -106,10 +106,11 @@ Sometimes, it is necessary to test the interaction with the backend. For this, w
 layer (see [Backend Access](https://github.com/SE-UUlm/snowballr-frontend/wiki/Contributing#backend-access)), never
 the transport underneath. A domain module can then switch from gRPC to REST without touching the tests that use it.
 
-`tests/setupTest.ts` replaces every async function of the domain modules with a mock. Some return a default, e.g.
-`getCurrentUser` returns `Users.johnDoe`; every other one rejects with an `ApiError` of kind `"unknown"`, as an
-unexpected backend call would. Override them in your test with the helpers from `#tests/setupTest.js`, passing the
-domain function as imported from its module. The value is typed by the function's return type.
+`tests/setupTest.ts` replaces every async function of the domain modules with a mock that rejects with an `ApiError` of
+kind `"unknown"`, as an unexpected backend call would. There are no default results, and the mocks are reset before
+each test: a test mocks every backend call it expects itself, so it shows which data it depends on. Use the helpers
+from `#tests/setupTest.js` and pass the domain function as imported from its module. The value is typed by the
+function's return type.
 
 To make a function resolve, use `mockApi`. It returns the mock, so you can check how the function was called:
 

@@ -1,5 +1,5 @@
 import { render, screen, waitFor } from "@testing-library/svelte";
-import { describe, expect, onTestFinished, test, vi } from "vitest";
+import { describe, expect, test, vi } from "vitest";
 import PaperDecisionButton from "#lib/components/composites/paper-components/paper-view/PaperDecisionButton.svelte";
 import userEvent from "@testing-library/user-event";
 import { ReviewDecision } from "@se-uulm/snowballr-grpc-client/review";
@@ -30,7 +30,7 @@ type CombinedContext = SelectedCriteriaContext | WasReviewedContext | IsProjectA
 
 describe("PaperDecisionButton", () => {
     test("When the variant is 'accept', then button is visualized and acts as the accept button ", async () => {
-        const mockCall = vi.mocked(createReview).mockClear();
+        const mockCall = mockApi(createReview, buildReview());
 
         render(PaperDecisionButton, {
             context: new Map<symbol, CombinedContext>([
@@ -60,14 +60,10 @@ describe("PaperDecisionButton", () => {
             ReviewDecision.ACCEPTED,
             ["1"],
         );
-        const submittedReview = await mockCall.mock.results[0].value;
-        expect(submittedReview).toMatchObject(
-            buildReview({ decision: ReviewDecision.ACCEPTED, selectedCriteriaIds: ["1"] }),
-        );
     });
 
     test("When the variant is 'decline', then button is visualized and acts as the decline button ", async () => {
-        const mockCall = vi.mocked(createReview).mockClear();
+        const mockCall = mockApi(createReview, buildReview());
 
         render(PaperDecisionButton, {
             context: new Map<symbol, CombinedContext>([
@@ -97,14 +93,10 @@ describe("PaperDecisionButton", () => {
             ReviewDecision.DECLINED,
             ["1"],
         );
-        const submittedReview = await mockCall.mock.results[0].value;
-        expect(submittedReview).toMatchObject(
-            buildReview({ decision: ReviewDecision.DECLINED, selectedCriteriaIds: ["1"] }),
-        );
     });
 
     test("When the variant is 'maybe', then button is visualized and acts as the maybe button ", async () => {
-        const mockCall = vi.mocked(createReview).mockClear();
+        const mockCall = mockApi(createReview, buildReview());
 
         render(PaperDecisionButton, {
             context: new Map<symbol, CombinedContext>([
@@ -134,18 +126,10 @@ describe("PaperDecisionButton", () => {
             ReviewDecision.MAYBE,
             ["1"],
         );
-        const submittedReview = await mockCall.mock.results[0].value;
-        expect(submittedReview).toMatchObject(
-            buildReview({ decision: ReviewDecision.MAYBE, selectedCriteriaIds: ["1"] }),
-        );
     });
 
     test("When submitting the review fails, then the button can be used again and a retry sends the same decision", async () => {
         vi.spyOn(console, "error").mockImplementation(() => {});
-        const defaultCreateReview = vi.mocked(createReview).getMockImplementation()!;
-        onTestFinished(() => {
-            vi.mocked(createReview).mockImplementation(defaultCreateReview);
-        });
         mockFailedApi(createReview, "unavailable");
         const isSubmittingReview = { value: false };
 
@@ -219,6 +203,7 @@ describe("PaperDecisionButton", () => {
     });
     test("When the review is submitted and the next paper opens, then no 'No more papers' toast is shown", async () => {
         vi.mocked(toast.info).mockClear();
+        mockApi(createReview, buildReview());
         const project = createProject();
         const currentPaper = createProjectPaper({ id: "current", localId: "1" });
         const nextPaper = createProjectPaper({ id: "next", localId: "2" });
@@ -250,7 +235,7 @@ describe("PaperDecisionButton", () => {
         expect(toast.info).not.toHaveBeenCalled();
     });
     test("When the project is archived, then the shortcut does not submit a review", async () => {
-        const createReviewCall = vi.mocked(createReview).mockClear();
+        const createReviewCall = mockApi(createReview, buildReview());
         render(PaperDecisionButton, {
             context: new Map<symbol, CombinedContext>([
                 ...mockSelectedCriteriaContextWithInitialData(),
@@ -269,7 +254,7 @@ describe("PaperDecisionButton", () => {
     });
 
     test("When another review is being submitted, then the shortcut does not submit a review", async () => {
-        const createReviewCall = vi.mocked(createReview).mockClear();
+        const createReviewCall = mockApi(createReview, buildReview());
         render(PaperDecisionButton, {
             context: new Map<symbol, CombinedContext>([
                 ...mockSelectedCriteriaContextWithInitialData(),
@@ -289,7 +274,7 @@ describe("PaperDecisionButton", () => {
     });
 
     test("When the button is enabled, then the shortcut submits a review", async () => {
-        const createReviewCall = vi.mocked(createReview).mockClear();
+        const createReviewCall = mockApi(createReview, buildReview());
         const projectPaper = createProjectPaper();
         render(PaperDecisionButton, {
             context: new Map<symbol, CombinedContext>([

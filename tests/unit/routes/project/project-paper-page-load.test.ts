@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, onTestFinished, test, vi } from "vitest";
+import { beforeEach, describe, expect, test, vi } from "vitest";
 import { ReviewDecision } from "@se-uulm/snowballr-grpc-client/review";
 import { load } from "#routes/project/[projectId]/paper/[paperId]/+page.js";
 import {
@@ -67,6 +67,9 @@ describe("Project paper page loader", () => {
         mockApi(getBackwardReferencedPapers, backwardPapers);
         mockApi(getForwardReferencedPapers, forwardPapers);
         mockApi(listCriteria, criteria);
+        vi.mocked(getUserById)
+            .mockClear()
+            .mockImplementation(async (userId) => createUser({ id: userId }));
     });
 
     test("When the page loads, then the project paper is requested by the local ID from the URL", async () => {
@@ -112,8 +115,7 @@ describe("Project paper page loader", () => {
     });
 
     test("When the page loads, then each reviewer is loaded once", async () => {
-        // The setup's mock returns a user with the requested ID.
-        const getUserCall = vi.mocked(getUserById).mockClear();
+        const getUserCall = vi.mocked(getUserById);
 
         const data = loadProjectPaperPage();
 
@@ -127,16 +129,11 @@ describe("Project paper page loader", () => {
     });
 
     test("When loading one reviewer fails, then the other reviewers are still listed", async () => {
-        const getUserCall = vi.mocked(getUserById);
-        const defaultGetUser = getUserCall.getMockImplementation()!;
-        onTestFinished(() => {
-            getUserCall.mockImplementation(defaultGetUser);
-        });
-        getUserCall.mockImplementation(async (userId) => {
+        vi.mocked(getUserById).mockImplementation(async (userId) => {
             if (userId === "u1") {
                 throw new ApiError("not-found", "user deleted");
             }
-            return defaultGetUser(userId);
+            return createUser({ id: userId });
         });
 
         const data = loadProjectPaperPage();
