@@ -151,9 +151,17 @@ afterEach(() => {
 });
 
 /**
- * Replaces every async function of a domain module with a mock that rejects with an
- * {@link ApiError} of kind `"unknown"`, like a backend call nobody expected, and fails the test. Tests mock the calls
- * they expect with the helpers below. The module's other exports, e.g. `emptyProject`, stay real.
+ * The functions of the domain modules that don't call the backend, so the mocks keep them real.
+ * Every other exported function is mocked, whether it is declared `async` or not.
+ */
+export const realApiFunctions: ReadonlySet<string> = new Set(["emptyProject", "emptyPaper"]);
+
+/**
+ * Replaces every function of a domain module, except those in {@link realApiFunctions}, with a mock
+ * that rejects with an {@link ApiError} of kind `"unknown"`, like a backend call nobody expected,
+ * and fails the test. Tests mock the calls they expect with the helpers below. The module's other
+ * exports stay real. `tests/unit/api/mocked-modules.test.ts` checks that every domain module is
+ * mocked here.
  *
  * @param module - The real domain module
  * @returns The mocked module
@@ -161,7 +169,7 @@ afterEach(() => {
 function mockApiModule<M extends object>(module: M): M {
     const mocked: Record<string, unknown> = { ...(module as Record<string, unknown>) };
     for (const [name, value] of Object.entries(module as Record<string, unknown>)) {
-        if (Object.prototype.toString.call(value) === "[object AsyncFunction]") {
+        if (typeof value === "function" && !realApiFunctions.has(name)) {
             const mock = vi.fn(async () => {
                 unmockedCalls.push(name);
                 throw new ApiError("unknown", `${name} is not mocked`);
