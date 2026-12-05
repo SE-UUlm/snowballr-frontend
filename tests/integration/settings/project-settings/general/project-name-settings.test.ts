@@ -3,7 +3,8 @@ import { render, screen, waitFor } from "@testing-library/svelte";
 import ProjectNameSettings from "#lib/components/composites/settings/project-settings/general/ProjectNameSettings.svelte";
 import { Projects } from "#tests/example-data.js";
 import userEvent from "@testing-library/user-event";
-import { mockApiCall, mockFailedApiCall } from "#tests/setupTest.js";
+import { mockApi, mockFailedApi } from "#tests/setupTest.js";
+import { renameProject } from "#lib/api/project.js";
 import { createProject, loading } from "#tests/model-builder.js";
 import { mockIsProjectArchivedContext } from "#tests/integration/test-helper.js";
 import { refreshProject } from "#lib/model/cache/project-cache.js";
@@ -41,8 +42,8 @@ describe("ProjectNameSettings", () => {
     });
 
     test("When the input field is empty or the project name is the same, then the button should not change the name", async () => {
-        const mockUpdateProject = mockApiCall(
-            "updateProject",
+        const mockUpdateProject = mockApi(
+            renameProject,
             createProject({ name: "New Project Name" }),
         );
         render(ProjectNameSettings, {
@@ -90,7 +91,7 @@ describe("ProjectNameSettings", () => {
     });
 
     test("When the input field is filled with a differing name, then the button should change the name", async () => {
-        const mockCall = mockApiCall("updateProject", createProject({ name: "New Project Name" }));
+        const mockCall = mockApi(renameProject, createProject({ name: "New Project Name" }));
         render(ProjectNameSettings, {
             props: {
                 projectId: Projects.demoProjectActive.id,
@@ -116,7 +117,7 @@ describe("ProjectNameSettings", () => {
             id: Projects.demoProjectActive.id,
             name: "New Project Name",
         });
-        mockApiCall("updateProject", updatedProject);
+        mockApi(renameProject, updatedProject);
         render(ProjectNameSettings, {
             props: {
                 projectId: Projects.demoProjectActive.id,
@@ -163,7 +164,7 @@ describe("ProjectNameSettings", () => {
     });
 
     test("When a failed API call to update the project is made, then an error message should be shown", async () => {
-        mockFailedApiCall("updateProject");
+        mockFailedApi(renameProject);
         render(ProjectNameSettings, {
             props: {
                 projectId: Projects.demoProjectActive.id,

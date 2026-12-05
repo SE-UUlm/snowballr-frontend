@@ -2,7 +2,8 @@ import { beforeEach, describe, expect, test, vi } from "vitest";
 import { render, screen, waitFor } from "@testing-library/svelte";
 import { Projects } from "#tests/example-data.js";
 import userEvent from "@testing-library/user-event";
-import { mockApiCall } from "#tests/setupTest.js";
+import { mockApi } from "#tests/setupTest.js";
+import { setProjectStatus } from "#lib/api/project.js";
 import { createProject } from "#tests/model-builder.js";
 import ArchiveProjectSettings from "#lib/components/composites/settings/project-settings/general/ArchiveProjectSettings.svelte";
 import { ProjectStatus } from "@se-uulm/snowballr-grpc-client/project";
@@ -36,8 +37,8 @@ describe("ArchiveProjectSettings", () => {
     });
 
     test("When the archive button is clicked, then it should update project status to archived", async () => {
-        const mockUpdateProject = mockApiCall(
-            "updateProject",
+        const mockUpdateProject = mockApi(
+            setProjectStatus,
             createProject({ status: ProjectStatus.ARCHIVED }),
         );
 
@@ -51,7 +52,10 @@ describe("ArchiveProjectSettings", () => {
 
         const archiveButton = screen.getByRole("button", { name: "Archive Project" });
         await userEvent.click(archiveButton);
-        expect(mockUpdateProject).toHaveBeenCalled();
+        expect(mockUpdateProject).toHaveBeenCalledExactlyOnceWith(
+            Projects.demoProjectActive.id,
+            ProjectStatus.ARCHIVED,
+        );
     });
 
     test("When the project is archived, then the project is refreshed with the updated project", async () => {
@@ -59,7 +63,7 @@ describe("ArchiveProjectSettings", () => {
             id: Projects.demoProjectActive.id,
             status: ProjectStatus.ARCHIVED,
         });
-        mockApiCall("updateProject", updatedProject);
+        mockApi(setProjectStatus, updatedProject);
 
         render(ArchiveProjectSettings, {
             target: document.body,
@@ -77,10 +81,7 @@ describe("ArchiveProjectSettings", () => {
     });
 
     test("When the project is already archived, then it renders a 'Activate Project' button that update status to active if clicked", async () => {
-        const mockCall = mockApiCall(
-            "updateProject",
-            createProject({ status: ProjectStatus.ACTIVE }),
-        );
+        const mockCall = mockApi(setProjectStatus, createProject({ status: ProjectStatus.ACTIVE }));
 
         const archivedProject = createProject({ status: ProjectStatus.ARCHIVED });
         render(ArchiveProjectSettings, {
@@ -100,6 +101,6 @@ describe("ArchiveProjectSettings", () => {
         expect(activateButton).toBeInTheDocument();
 
         await userEvent.click(activateButton);
-        expect(mockCall).toHaveBeenCalled();
+        expect(mockCall).toHaveBeenCalledExactlyOnceWith(archivedProject.id, ProjectStatus.ACTIVE);
     });
 });

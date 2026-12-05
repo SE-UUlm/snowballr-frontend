@@ -1,17 +1,17 @@
 import { describe, test, beforeEach, afterEach, vi, expect } from "vitest";
 import { render, screen, waitFor } from "@testing-library/svelte";
 import InviteUsersDialog from "#lib/components/composites/settings/project-settings/members/InviteUsersDialog.svelte";
-import { mockApiCall, mockFailedApiCall, mockPendingApiCall } from "#tests/setupTest.js";
+import { mockApi, mockFailedApi, mockPendingApi } from "#tests/setupTest.js";
+import { ApiError } from "#lib/api/errors.js";
+import { getInviteCandidates, inviteUserToProject } from "#lib/api/invitation.js";
 import { Members, Users } from "#tests/example-data.js";
 import userEvent from "@testing-library/user-event";
 import { mockUserContext, waitForDialogFocus } from "#tests/integration/test-helper.js";
 
 describe("InviteUsersDialog", () => {
     beforeEach(() => {
-        mockApiCall("inviteUserToProject", {});
-        mockApiCall("getInviteCandidates", {
-            users: [Users.johnDoe, Users.janeDoe, Users.henryMoore],
-        });
+        mockApi(inviteUserToProject, undefined);
+        mockApi(getInviteCandidates, [Users.johnDoe, Users.janeDoe, Users.henryMoore]);
     });
 
     afterEach(() => {
@@ -93,7 +93,7 @@ describe("InviteUsersDialog", () => {
     });
 
     test("When a user is invited successfully, then a success message is displayed", async () => {
-        const inviteCall = mockApiCall("inviteUserToProject", {});
+        const inviteCall = mockApi(inviteUserToProject, undefined);
         const user = userEvent.setup();
         let invitedUsers: string[] = [];
         render(InviteUsersDialog, {
@@ -120,10 +120,7 @@ describe("InviteUsersDialog", () => {
         await user.click(inviteButton);
 
         expect(invitedUsers).toEqual([Members.demoMember1.user!.email]);
-        expect(inviteCall).toHaveBeenCalledExactlyOnceWith({
-            projectId: "1",
-            userEmail: Members.demoMember1.user!.email,
-        });
+        expect(inviteCall).toHaveBeenCalledExactlyOnceWith("1", Members.demoMember1.user!.email);
     });
 
     describe("When some invitations fail", () => {
@@ -132,13 +129,12 @@ describe("InviteUsersDialog", () => {
 
         /** Fails the invitation of `failingEmail` and lets every other one succeed. */
         function mockPartiallyFailingInvitations() {
-            const inviteCall = mockApiCall("inviteUserToProject", {});
-            const inviteSucceeds = inviteCall.getMockImplementation()!;
-            const inviteFails = mockFailedApiCall("inviteUserToProject").getMockImplementation()!;
-            return inviteCall.mockImplementation((request, options) =>
-                request.userEmail === failingEmail
-                    ? inviteFails(request, options)
-                    : inviteSucceeds(request, options),
+            return mockApi(inviteUserToProject, undefined).mockImplementation(
+                async (_projectId, email) => {
+                    if (email === failingEmail) {
+                        throw new ApiError("unknown", "");
+                    }
+                },
             );
         }
 
@@ -185,22 +181,19 @@ describe("InviteUsersDialog", () => {
             await inviteBothUsers();
             onUsersInvited.mockClear();
 
-            const retriedInviteCall = mockApiCall("inviteUserToProject", {});
+            const retriedInviteCall = mockApi(inviteUserToProject, undefined);
             const user = userEvent.setup();
             await user.click(screen.getByRole("button", { name: "Send Invitations" }));
 
             await waitFor(() =>
                 expect(onUsersInvited).toHaveBeenCalledExactlyOnceWith([failingEmail]),
             );
-            expect(retriedInviteCall).toHaveBeenCalledExactlyOnceWith({
-                projectId: "1",
-                userEmail: failingEmail,
-            });
+            expect(retriedInviteCall).toHaveBeenCalledExactlyOnceWith("1", failingEmail);
         });
     });
 
     test("When inviting a user fails, then an error message is displayed", async () => {
-        mockFailedApiCall("inviteUserToProject");
+        mockFailedApi(inviteUserToProject);
 
         const user = userEvent.setup();
         render(InviteUsersDialog, {
@@ -244,7 +237,7 @@ describe("InviteUsersDialog", () => {
     }
 
     test("When the dialog is reopened after a failed invitation, then the old error is not shown", async () => {
-        mockFailedApiCall("inviteUserToProject");
+        mockFailedApi(inviteUserToProject);
         render(InviteUsersDialog, {
             target: document.body,
             props: { projectId: "1", loadingMembers: Promise.resolve([]) },
@@ -261,7 +254,7 @@ describe("InviteUsersDialog", () => {
     });
 
     test("When the invitations are being sent, then the dialog can't be cancelled", async () => {
-        const { resolve } = mockPendingApiCall("inviteUserToProject");
+        const { resolve } = mockPendingApi(inviteUserToProject);
         render(InviteUsersDialog, {
             target: document.body,
             props: { projectId: "1", loadingMembers: Promise.resolve([]) },
@@ -271,7 +264,7 @@ describe("InviteUsersDialog", () => {
         const { trigger } = await inviteUser("invitee@example.com");
 
         await waitFor(() => expect(screen.getByRole("button", { name: "Cancel" })).toBeDisabled());
-        resolve({});
+        resolve(undefined);
         await waitFor(() => expect(trigger).toHaveAttribute("data-state", "closed"));
     });
 });

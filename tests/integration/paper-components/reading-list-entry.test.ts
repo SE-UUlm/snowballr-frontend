@@ -4,12 +4,13 @@ import { render, screen } from "@testing-library/svelte";
 import userEvent from "@testing-library/user-event";
 import { waitForComponentLoading } from "#tests/integration/test-helper.js";
 import { Papers } from "#tests/example-data.js";
-import { mockApiCall } from "#tests/setupTest.js";
+import { mockApi } from "#tests/setupTest.js";
+import { isPaperOnReadingList } from "#lib/api/reading-list.js";
 
 describe("ReadingListEntryComponent", () => {
     beforeEach(() => {
         // A reading list entry is for a paper on the reading list
-        mockApiCall("isPaperOnReadingList", { value: true });
+        mockApi(isPaperOnReadingList, true);
     });
 
     test("When all required props except an onClick handler are provided, then the reading list entry is completely shown", async () => {

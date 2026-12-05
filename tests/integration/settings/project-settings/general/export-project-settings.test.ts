@@ -3,10 +3,12 @@ import { render, screen, waitFor } from "@testing-library/svelte";
 import ExportProjectSettings from "#lib/components/composites/settings/project-settings/general/ExportProjectSettings.svelte";
 import { Projects } from "#tests/example-data.js";
 import userEvent from "@testing-library/user-event";
-import { mockApiCall, mockFailedApiCall } from "#tests/setupTest.js";
+import { mockApi, mockFailedApi } from "#tests/setupTest.js";
+import { exportProject, getAvailableExportFormats } from "#lib/api/export.js";
 
 describe("ExportProjectSettings", () => {
     test("When all props are provided, then it renders correctly", async () => {
+        mockApi(getAvailableExportFormats, ["JSON", "CSV"]);
         render(ExportProjectSettings, {
             target: document.body,
             props: {
@@ -25,9 +27,7 @@ describe("ExportProjectSettings", () => {
     });
 
     test("When the export formats are loaded, then they are shown in the select dropdown", async () => {
-        const mockGetAvailableFormats = mockApiCall("getAvailableExportFormats", {
-            formats: ["JSON", "YAML", "XML"],
-        });
+        const mockGetAvailableFormats = mockApi(getAvailableExportFormats, ["JSON", "YAML", "XML"]);
 
         render(ExportProjectSettings, {
             target: document.body,
@@ -49,7 +49,7 @@ describe("ExportProjectSettings", () => {
     });
 
     test("When loading the export formats fails, then an alert is shown", async () => {
-        const mockGetAvailableFormats = mockFailedApiCall("getAvailableExportFormats");
+        const mockGetAvailableFormats = mockFailedApi(getAvailableExportFormats);
 
         render(ExportProjectSettings, {
             target: document.body,
@@ -69,9 +69,7 @@ describe("ExportProjectSettings", () => {
     });
 
     test("When the user selects an export format, then the export button is enabled", async () => {
-        const mockGetAvailableFormats = mockApiCall("getAvailableExportFormats", {
-            formats: ["JSON", "YAML", "XML"],
-        });
+        const mockGetAvailableFormats = mockApi(getAvailableExportFormats, ["JSON", "YAML", "XML"]);
 
         render(ExportProjectSettings, {
             target: document.body,
@@ -96,10 +94,8 @@ describe("ExportProjectSettings", () => {
     });
 
     test("When exporting the project fails, then an alert is shown", async () => {
-        const mockGetAvailableFormats = mockApiCall("getAvailableExportFormats", {
-            formats: ["JSON", "YAML", "XML"],
-        });
-        const mockExportProject = mockFailedApiCall("exportProject");
+        const mockGetAvailableFormats = mockApi(getAvailableExportFormats, ["JSON", "YAML", "XML"]);
+        const mockExportProject = mockFailedApi(exportProject);
 
         render(ExportProjectSettings, {
             target: document.body,
@@ -130,10 +126,8 @@ describe("ExportProjectSettings", () => {
     });
 
     test("When exporting the project succeeds, then a download is performed", async () => {
-        const mockGetAvailableFormats = mockApiCall("getAvailableExportFormats", {
-            formats: ["JSON", "YAML", "XML"],
-        });
-        const mockExportProject = mockApiCall("exportProject", {
+        const mockGetAvailableFormats = mockApi(getAvailableExportFormats, ["JSON", "YAML", "XML"]);
+        const mockExportProject = mockApi(exportProject, {
             fileName: "project-export.json",
             data: new Uint8Array([
                 123, 34, 110, 97, 109, 101, 34, 58, 32, 34, 84, 101, 115, 116, 32, 80, 114, 111,

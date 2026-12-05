@@ -1,10 +1,11 @@
 import { describe, expect, test } from "vitest";
 import { isRedirect } from "@sveltejs/kit";
-import { AuthenticationStatus } from "@se-uulm/snowballr-grpc-client/authentication";
 import { load as loadSignIn } from "#routes/(auth)/signin/+page.js";
 import { load as loadSignUp } from "#routes/(auth)/signup/+page.js";
 import { load as loadVerifyEmail } from "#routes/(auth)/verifyemail/+page.js";
-import { mockApiCall, mockFailedApiCall } from "#tests/setupTest.js";
+import { getAuthenticationStatus, verifyEmail } from "#lib/api/auth.js";
+import { AuthenticationStatus } from "#lib/api/types.js";
+import { mockApi, mockFailedApi } from "#tests/setupTest.js";
 
 type AnyLoad = (event: never) => unknown;
 
@@ -31,9 +32,7 @@ const loaders: [string, AnyLoad][] = [
 
 describe.each(loaders)("The %s page loader", (_, load) => {
     test("When the user is already signed in, then it redirects to the home page", async () => {
-        mockApiCall("getAuthenticationStatus", {
-            authenticationStatus: AuthenticationStatus.AUTHENTICATED,
-        });
+        mockApi(getAuthenticationStatus, AuthenticationStatus.AUTHENTICATED);
 
         const error = await loadAndCatch(load);
 
@@ -42,17 +41,15 @@ describe.each(loaders)("The %s page loader", (_, load) => {
     });
 
     test("When the user is not signed in, then it doesn't redirect", async () => {
-        mockApiCall("getAuthenticationStatus", {
-            authenticationStatus: AuthenticationStatus.UNAUTHENTICATED,
-        });
-        mockApiCall("verifyEmail", {});
+        mockApi(getAuthenticationStatus, AuthenticationStatus.UNAUTHENTICATED);
+        mockApi(verifyEmail, undefined);
 
         await expect(runLoad(load)).resolves.toBeDefined();
     });
 
     test("When the authentication status can't be loaded, then it doesn't redirect", async () => {
-        mockFailedApiCall("getAuthenticationStatus", "backend down");
-        mockApiCall("verifyEmail", {});
+        mockFailedApi(getAuthenticationStatus);
+        mockApi(verifyEmail, undefined);
 
         await expect(runLoad(load)).resolves.toBeDefined();
     });
@@ -60,10 +57,8 @@ describe.each(loaders)("The %s page loader", (_, load) => {
 
 describe("The verify-email page loader", () => {
     test("When the user is already signed in, then no verification request is sent", async () => {
-        mockApiCall("getAuthenticationStatus", {
-            authenticationStatus: AuthenticationStatus.AUTHENTICATED,
-        });
-        const verifyCall = mockApiCall("verifyEmail", {});
+        mockApi(getAuthenticationStatus, AuthenticationStatus.AUTHENTICATED);
+        const verifyCall = mockApi(verifyEmail, undefined);
 
         await loadAndCatch(loadVerifyEmail);
 
@@ -71,16 +66,14 @@ describe("The verify-email page loader", () => {
     });
 
     test("When the user is not signed in, then the token from the link is verified", async () => {
-        mockApiCall("getAuthenticationStatus", {
-            authenticationStatus: AuthenticationStatus.UNAUTHENTICATED,
-        });
-        const verifyCall = mockApiCall("verifyEmail", {});
+        mockApi(getAuthenticationStatus, AuthenticationStatus.UNAUTHENTICATED);
+        const verifyCall = mockApi(verifyEmail, undefined);
 
         const data = (await runLoad(loadVerifyEmail)) as {
             verificationPromise: Promise<void>;
         };
 
         await expect(data.verificationPromise).resolves.toBeUndefined();
-        expect(verifyCall).toHaveBeenCalledExactlyOnceWith({ token: "abc" });
+        expect(verifyCall).toHaveBeenCalledExactlyOnceWith("abc");
     });
 });

@@ -3,10 +3,10 @@ import { describe, expect, test, vi } from "vitest";
 import ChangeNameSettings from "#lib/components/composites/settings/user-settings/ChangeNameSettings.svelte";
 import userEvent from "@testing-library/user-event";
 import type { User } from "@se-uulm/snowballr-grpc-client/user";
-import { mockApiCall, mockFailedApiCall } from "#tests/setupTest.js";
+import { mockApi, mockFailedApi } from "#tests/setupTest.js";
+import { updateUserName } from "#lib/api/user.js";
 import { mockUserContext } from "#tests/integration/test-helper.js";
 import { Users } from "#tests/example-data.js";
-import { client } from "#lib/api/client.js";
 
 describe("ChangeNameSettings", () => {
     test("When the component is rendered, some text, two input fields and a button are shown in order to change the name", () => {
@@ -25,7 +25,7 @@ describe("ChangeNameSettings", () => {
     });
 
     test("When one of the input fields is empty, then the button should not change the name", async () => {
-        const mockCall = vi.spyOn(client, "updateUser").mockClear();
+        const mockCall = vi.mocked(updateUserName).mockClear();
 
         render(ChangeNameSettings, { context: mockUserContext });
 
@@ -49,7 +49,7 @@ describe("ChangeNameSettings", () => {
     });
 
     test("When both input fields are filled, then the button should change the name", async () => {
-        const mockCall = mockApiCall("updateUser", {
+        const mockCall = mockApi(updateUserName, {
             firstName: "Peter",
             lastName: "Fox",
         } as User);
@@ -69,7 +69,7 @@ describe("ChangeNameSettings", () => {
     });
 
     test("When the button is clicked with the same name, then the api is not called", async () => {
-        const mockCall = mockApiCall("updateUser", Users.johnDoe);
+        const mockCall = mockApi(updateUserName, Users.johnDoe);
 
         render(ChangeNameSettings, { context: mockUserContext });
 
@@ -90,7 +90,7 @@ describe("ChangeNameSettings", () => {
     });
 
     test("When a failed API call is made, then an error message should be shown", async () => {
-        mockFailedApiCall("updateUser");
+        mockFailedApi(updateUserName);
 
         render(ChangeNameSettings, { context: mockUserContext });
 

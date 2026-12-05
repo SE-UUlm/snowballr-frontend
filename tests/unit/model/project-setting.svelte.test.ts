@@ -3,9 +3,8 @@ import { Project } from "@se-uulm/snowballr-grpc-client/project";
 import type { ProjectSettingDescriptor } from "#lib/model/project-setting.js";
 import { projectSetting } from "#lib/model/project-setting.svelte.js";
 import { createProject, createProjectSettings } from "#tests/model-builder.js";
-import { mockApiCall, mockFailedApiCall } from "#tests/setupTest.js";
-import { client } from "#lib/api/client.js";
-import type { Mock } from "vitest";
+import { mockApi, mockFailedApi, mockPendingApi } from "#tests/setupTest.js";
+import { updateProjectSettings } from "#lib/api/project.js";
 
 vi.mock("svelte-sonner", () => ({
     toast: { success: vi.fn(), error: vi.fn(), info: vi.fn(), promise: vi.fn() },
@@ -98,23 +97,20 @@ describe("projectSetting", () => {
     });
 
     describe("Committing", () => {
-        test("When a value is committed, then updateProject is called with the new value", async () => {
-            const updateProject = mockApiCall("updateProject", createProject());
+        test("When a value is committed, then the project's settings are updated with the new value", async () => {
+            const updateCall = mockApi(updateProjectSettings, createProject());
             const setting = await loadedSetting();
 
             await setting.commit(0.65);
 
-            expect(updateProject).toHaveBeenCalledTimes(1);
-            expect(updateProject).toHaveBeenCalledWith(
-                expect.objectContaining({
-                    mask: { paths: ["project.settings.similarity_threshold"] },
-                }),
-            );
+            expect(updateCall).toHaveBeenCalledExactlyOnceWith(PROJECT_ID, {
+                similarityThreshold: 0.65,
+            });
             expect(setting.value).toBe(0.65);
         });
 
         test("When the update fails, then an error is surfaced and the value reverts", async () => {
-            mockFailedApiCall("updateProject");
+            mockFailedApi(updateProjectSettings);
             const setting = await loadedSetting();
 
             await setting.commit(0.65);
@@ -125,21 +121,21 @@ describe("projectSetting", () => {
         });
 
         test("When the committed value equals the stored value, then no update is sent", async () => {
-            const updateProject = mockApiCall("updateProject", createProject());
+            const updateCall = mockApi(updateProjectSettings, createProject());
             const setting = await loadedSetting();
 
             await setting.commit(0.6);
 
-            expect(updateProject).not.toHaveBeenCalled();
+            expect(updateCall).not.toHaveBeenCalled();
         });
 
         test("When a commit follows a failed one, then the stale error is cleared", async () => {
-            mockFailedApiCall("updateProject");
+            mockFailedApi(updateProjectSettings);
             const setting = await loadedSetting();
             await setting.commit(0.65);
             expect(setting.error).toBeDefined();
 
-            mockApiCall("updateProject", createProject());
+            mockApi(updateProjectSettings, createProject());
             await setting.commit(0.7);
 
             expect(setting.error).toBeUndefined();
@@ -147,18 +143,14 @@ describe("projectSetting", () => {
         });
 
         test("When a commit arrives while another is in flight, then it is dropped", async () => {
-            let resolveUpdate: (project: Project) => void = () => {};
-            (client.updateProject as unknown as Mock).mockClear().mockImplementation(() => ({
-                response: new Promise<Project>((resolve) => {
-                    resolveUpdate = resolve;
-                }),
-            }));
+            const { call: updateCall, resolve: resolveUpdate } =
+                mockPendingApi(updateProjectSettings);
             const setting = await loadedSetting();
 
             const firstCommit = setting.commit(0.65);
             await setting.commit(0.7);
 
-            expect(client.updateProject).toHaveBeenCalledTimes(1);
+            expect(updateCall).toHaveBeenCalledTimes(1);
 
             resolveUpdate(createProject());
             await firstCommit;
@@ -166,7 +158,7 @@ describe("projectSetting", () => {
         });
 
         test("When a commit arrives while the project is still loading, then it is dropped", async () => {
-            const updateProject = mockApiCall("updateProject", createProject());
+            const updateCall = mockApi(updateProjectSettings, createProject());
             const setting = projectSetting(similarityThreshold, {
                 projectId: PROJECT_ID,
                 loadingProject: loadedProject(),
@@ -174,7 +166,7 @@ describe("projectSetting", () => {
 
             await setting.commit(0.65);
 
-            expect(updateProject).not.toHaveBeenCalled();
+            expect(updateCall).not.toHaveBeenCalled();
         });
     });
 });

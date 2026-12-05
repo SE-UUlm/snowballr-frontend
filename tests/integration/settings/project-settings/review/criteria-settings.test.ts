@@ -3,14 +3,15 @@ import { render, screen, waitFor, within } from "@testing-library/svelte";
 import userEvent from "@testing-library/user-event";
 import CriteriaSettings from "#lib/components/composites/settings/project-settings/review/CriteriaSettings.svelte";
 import { CriterionCategory } from "@se-uulm/snowballr-grpc-client/criterion";
-import { mockApiCall, mockFailedApiCall } from "#tests/setupTest.js";
-import { createCriterion, createProject } from "#tests/model-builder.js";
+import { mockApi, mockFailedApi } from "#tests/setupTest.js";
+import { createCriterion, deleteCriterion, listCriteria } from "#lib/api/criterion.js";
+import { createCriterion as buildCriterion, createProject } from "#tests/model-builder.js";
 import {
     mockIsProjectArchivedContext,
     waitForComponentLoading,
 } from "#tests/integration/test-helper.js";
 
-const storedCriterion = createCriterion({
+const storedCriterion = buildCriterion({
     id: "7",
     tag: "E1",
     name: "Not in English",
@@ -27,7 +28,7 @@ function renderSettings({ isArchived = false, settingsLocked = false } = {}) {
 
 describe("CriteriaSettings", () => {
     test("When the criteria are loaded, then they are listed in their category", async () => {
-        mockApiCall("getAllCriteriaForProject", { criteria: [storedCriterion] });
+        mockApi(listCriteria, [storedCriterion]);
         renderSettings();
         await waitForComponentLoading();
 
@@ -38,7 +39,7 @@ describe("CriteriaSettings", () => {
     });
 
     test("When a new criterion has no name and description, then it is not applied", async () => {
-        mockApiCall("getAllCriteriaForProject", { criteria: [] });
+        mockApi(listCriteria, []);
         renderSettings();
         await waitForComponentLoading();
 
@@ -52,10 +53,10 @@ describe("CriteriaSettings", () => {
     });
 
     test("When a criterion is added and saved, then it is created", async () => {
-        mockApiCall("getAllCriteriaForProject", { criteria: [] });
-        const create = mockApiCall(
-            "createCriterion",
-            createCriterion({ id: "9", tag: "I1", name: "Peer reviewed" }),
+        mockApi(listCriteria, []);
+        const create = mockApi(
+            createCriterion,
+            buildCriterion({ id: "9", tag: "I1", name: "Peer reviewed" }),
         );
         renderSettings();
         await waitForComponentLoading();
@@ -74,7 +75,7 @@ describe("CriteriaSettings", () => {
     });
 
     test("When the changes are discarded while a new criterion is being edited, then criteria can be added and edited again", async () => {
-        mockApiCall("getAllCriteriaForProject", { criteria: [storedCriterion] });
+        mockApi(listCriteria, [storedCriterion]);
         renderSettings();
         await waitForComponentLoading();
 
@@ -87,8 +88,8 @@ describe("CriteriaSettings", () => {
     });
 
     test("When saving fails, then the change stays pending and an error is shown", async () => {
-        mockApiCall("getAllCriteriaForProject", { criteria: [storedCriterion] });
-        mockFailedApiCall("deleteCriterion");
+        mockApi(listCriteria, [storedCriterion]);
+        mockFailedApi(deleteCriterion);
         renderSettings();
         await waitForComponentLoading();
 
@@ -100,12 +101,8 @@ describe("CriteriaSettings", () => {
     });
 
     test("When saving fails because of a failed precondition, then the reason is shown", async () => {
-        mockApiCall("getAllCriteriaForProject", { criteria: [storedCriterion] });
-        mockFailedApiCall(
-            "deleteCriterion",
-            "The criterion is used by a review",
-            "FAILED_PRECONDITION",
-        );
+        mockApi(listCriteria, [storedCriterion]);
+        mockFailedApi(deleteCriterion, "failed-precondition", "The criterion is used by a review");
         renderSettings();
         await waitForComponentLoading();
 
@@ -118,8 +115,8 @@ describe("CriteriaSettings", () => {
     });
 
     test("When saving fails for another reason, then the backend message is not shown", async () => {
-        mockApiCall("getAllCriteriaForProject", { criteria: [storedCriterion] });
-        mockFailedApiCall("deleteCriterion", "stack trace of the server", "INTERNAL");
+        mockApi(listCriteria, [storedCriterion]);
+        mockFailedApi(deleteCriterion, "unknown", "stack trace of the server");
         renderSettings();
         await waitForComponentLoading();
 
@@ -131,7 +128,7 @@ describe("CriteriaSettings", () => {
     });
 
     test("When the project is archived, then no criterion can be added", async () => {
-        mockApiCall("getAllCriteriaForProject", { criteria: [storedCriterion] });
+        mockApi(listCriteria, [storedCriterion]);
         renderSettings({ isArchived: true });
         await waitForComponentLoading();
 
@@ -140,7 +137,7 @@ describe("CriteriaSettings", () => {
     });
 
     test("When the settings are locked, then no criterion can be added, edited or removed", async () => {
-        mockApiCall("getAllCriteriaForProject", { criteria: [storedCriterion] });
+        mockApi(listCriteria, [storedCriterion]);
         renderSettings({ settingsLocked: true });
         await waitForComponentLoading();
 

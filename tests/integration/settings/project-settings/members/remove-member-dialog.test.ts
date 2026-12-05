@@ -1,7 +1,8 @@
 import { describe, test, beforeEach, afterEach, vi, expect, assert } from "vitest";
 import { render, screen, waitFor } from "@testing-library/svelte";
 import RemoveMemberDialog from "#lib/components/composites/settings/project-settings/members/RemoveMemberDialog.svelte";
-import { mockApiCall, mockFailedApiCall } from "#tests/setupTest.js";
+import { mockApi, mockFailedApi } from "#tests/setupTest.js";
+import { removeProjectMember } from "#lib/api/project-member.js";
 import { Members } from "#tests/example-data.js";
 import userEvent from "@testing-library/user-event";
 import { getName } from "#lib/utils/common-helper.js";
@@ -14,7 +15,7 @@ describe("RemoveMemberDialog", () => {
     assert(defaultMember.role !== MemberRole.ADMIN, "Default member cannot be an admin");
 
     beforeEach(() => {
-        mockApiCall("removeProjectMember", {});
+        mockApi(removeProjectMember, undefined);
     });
 
     afterEach(() => {
@@ -89,7 +90,7 @@ describe("RemoveMemberDialog", () => {
     });
 
     test("When the remove button is clicked, then the member is removed successfully", async () => {
-        const removeMemberCall = mockApiCall("removeProjectMember", {});
+        const removeMemberCall = mockApi(removeProjectMember, undefined);
         const user = userEvent.setup();
         let removedMember: Project_Member | null = null;
         render(RemoveMemberDialog, {
@@ -113,14 +114,11 @@ describe("RemoveMemberDialog", () => {
         await waitFor(() => {
             expect(removedMember).toStrictEqual(defaultMember);
         });
-        expect(removeMemberCall).toHaveBeenCalledExactlyOnceWith({
-            projectId: "1",
-            userEmail: defaultMember.user!.email,
-        });
+        expect(removeMemberCall).toHaveBeenCalledExactlyOnceWith("1", defaultMember.user!.email);
     });
 
     test("When removing the member fails, then an error message is displayed", async () => {
-        mockFailedApiCall("removeProjectMember");
+        mockFailedApi(removeProjectMember);
 
         const user = userEvent.setup();
         render(RemoveMemberDialog, {

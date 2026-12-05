@@ -4,14 +4,13 @@ import { render, screen, waitFor } from "@testing-library/svelte";
 import InviteUsersInput from "#lib/components/composites/input/InviteUsersInput.svelte";
 import userEvent from "@testing-library/user-event";
 import { getName } from "#lib/utils/common-helper.js";
-import { mockApiCall, mockFailedApiCall } from "#tests/setupTest.js";
+import { mockApi, mockFailedApi } from "#tests/setupTest.js";
+import { getInviteCandidates } from "#lib/api/invitation.js";
 import { createUser } from "#tests/model-builder.js";
 
 describe("InviteUsersInput", () => {
     beforeEach(() => {
-        mockApiCall("getInviteCandidates", {
-            users: [Users.johnDoe, Users.janeDoe, Users.henryMoore],
-        });
+        mockApi(getInviteCandidates, [Users.johnDoe, Users.janeDoe, Users.henryMoore]);
     });
 
     afterEach(() => {
@@ -64,9 +63,7 @@ describe("InviteUsersInput", () => {
     });
 
     test("When a name is typed, then the candidates for the project are searched by that name", async () => {
-        const getCandidatesCall = mockApiCall("getInviteCandidates", {
-            users: [createUser({ firstName: "Jane" })],
-        });
+        const getCandidatesCall = mockApi(getInviteCandidates, [createUser({ firstName: "Jane" })]);
         const user = userEvent.setup();
         render(InviteUsersInput, {
             target: document.body,
@@ -76,14 +73,12 @@ describe("InviteUsersInput", () => {
         await user.type(screen.getByRole("textbox"), "Jane");
 
         await waitFor(() => {
-            expect(getCandidatesCall).toHaveBeenLastCalledWith({ query: "Jane", projectId: "1" });
+            expect(getCandidatesCall).toHaveBeenLastCalledWith("Jane", "1");
         });
     });
 
     test("When a name is typed without a project, then the candidates are searched without a project ID", async () => {
-        const getCandidatesCall = mockApiCall("getInviteCandidates", {
-            users: [createUser({ firstName: "Jane" })],
-        });
+        const getCandidatesCall = mockApi(getInviteCandidates, [createUser({ firstName: "Jane" })]);
         const user = userEvent.setup();
         render(InviteUsersInput, {
             target: document.body,
@@ -93,7 +88,7 @@ describe("InviteUsersInput", () => {
         await user.type(screen.getByRole("textbox"), "Jane");
 
         await waitFor(() => {
-            expect(getCandidatesCall).toHaveBeenLastCalledWith({ query: "Jane", projectId: "" });
+            expect(getCandidatesCall).toHaveBeenLastCalledWith("Jane", undefined);
         });
     });
 
@@ -182,7 +177,7 @@ describe("InviteUsersInput", () => {
     });
 
     test("When invite candidates loading fails, then error message is shown", async () => {
-        mockFailedApiCall("getInviteCandidates");
+        mockFailedApi(getInviteCandidates);
         const user = userEvent.setup();
         const newUser = Users.janeDoe;
 

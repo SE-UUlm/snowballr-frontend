@@ -1,7 +1,8 @@
 import SnowballingTypeSettings from "#lib/components/composites/settings/project-settings/slr/SnowballingTypeSettings.svelte";
 import { SnowballingType } from "@se-uulm/snowballr-grpc-client/project";
 import { createProject, createProjectSettings } from "#tests/model-builder.js";
-import { mockApiCall, mockFailedApiCall } from "#tests/setupTest.js";
+import { mockApi, mockFailedApi } from "#tests/setupTest.js";
+import { updateProjectSettings } from "#lib/api/project.js";
 import { render, screen, waitFor } from "@testing-library/svelte";
 import { describe, expect, test } from "vitest";
 import userEvent from "@testing-library/user-event";
@@ -66,7 +67,7 @@ describe("SnowballingTypeSettings", () => {
     test("When a different type is selected, then the project is updated and the selection changes", async () => {
         const user = userEvent.setup();
         projectData.settings!.snowballingType = SnowballingType.BACKWARD;
-        const mockUpdateCall = mockApiCall("updateProject", projectData);
+        const mockUpdateCall = mockApi(updateProjectSettings, projectData);
 
         render(SnowballingTypeSettings, {
             target: document.body,
@@ -92,7 +93,7 @@ describe("SnowballingTypeSettings", () => {
     test("When the API call fails, then an error message is displayed and selection reverts", async () => {
         const user = userEvent.setup();
         projectData.settings!.snowballingType = SnowballingType.FORWARD;
-        mockFailedApiCall("updateProject");
+        mockFailedApi(updateProjectSettings);
 
         render(SnowballingTypeSettings, {
             target: document.body,

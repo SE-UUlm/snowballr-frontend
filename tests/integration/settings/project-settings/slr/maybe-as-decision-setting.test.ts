@@ -2,7 +2,8 @@ import MaybeAsDecisionSetting from "#lib/components/composites/settings/project-
 import { maybeAsDecision } from "#lib/global-state/maybe-as-decision-state.svelte.js";
 import { ProjectStatus } from "@se-uulm/snowballr-grpc-client/project";
 import { createProject, createProjectSettings } from "#tests/model-builder.js";
-import { mockApiCall, mockFailedApiCall } from "#tests/setupTest.js";
+import { mockApi, mockFailedApi } from "#tests/setupTest.js";
+import { updateProjectSettings } from "#lib/api/project.js";
 import { render, screen, waitFor } from "@testing-library/svelte";
 import { afterAll, beforeEach, describe, expect, test, vi } from "vitest";
 import { mockIsProjectArchivedContext } from "#tests/integration/test-helper.js";
@@ -135,7 +136,7 @@ describe("Maybe As Decision Project Setting", () => {
     );
 
     test("When the switch is toggled, then the SLR settings should be updated accordingly", async () => {
-        const mockUpdateCall = mockApiCall("updateProject", projectData);
+        const mockUpdateCall = mockApi(updateProjectSettings, projectData);
         render(MaybeAsDecisionSetting, {
             target: document.body,
             props: {
@@ -176,7 +177,7 @@ describe("Maybe As Decision Project Setting", () => {
     });
 
     test("When the api call fails, then an error message is displayed", async () => {
-        mockFailedApiCall("updateProject");
+        mockFailedApi(updateProjectSettings);
         render(MaybeAsDecisionSetting, {
             target: document.body,
             props: {
@@ -248,7 +249,7 @@ describe("Maybe As Decision Project Setting", () => {
     });
 
     test("When the change is confirmed, then the confirmation dialog closes", async () => {
-        mockApiCall("updateProject", projectData);
+        mockApi(updateProjectSettings, projectData);
 
         render(MaybeAsDecisionSetting, {
             target: document.body,
@@ -272,7 +273,7 @@ describe("Maybe As Decision Project Setting", () => {
     });
 
     test("When the update fails, then the confirmation dialog still closes so the error is visible", async () => {
-        mockFailedApiCall("updateProject");
+        mockFailedApi(updateProjectSettings);
 
         render(MaybeAsDecisionSetting, {
             target: document.body,

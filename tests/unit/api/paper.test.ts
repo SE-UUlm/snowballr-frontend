@@ -1,4 +1,4 @@
-import { describe, expect, test } from "vitest";
+import { describe, expect, test, vi } from "vitest";
 import { Paper } from "@se-uulm/snowballr-grpc-client/paper";
 import { ApiError } from "#lib/api/errors.js";
 import {
@@ -10,14 +10,17 @@ import {
     updatePaperDetails,
 } from "#lib/api/paper.js";
 import { createPaper } from "#tests/model-builder.js";
-import { mockApiCall, mockFailedApiCall } from "#tests/setupTest.js";
+import { mockClientCall, mockFailedClientCall } from "#tests/unit/api/grpc-client-mock.js";
+
+vi.mock("#lib/api/client.js", () => import("#tests/unit/api/grpc-client-mock.js"));
+vi.unmock("#lib/api/paper.js");
 
 const PAPER_ID = "paper-1";
 
 describe("getPaper", () => {
     test("When a paper is loaded, then it is requested by its ID and returned", async () => {
         const paper = createPaper({ id: PAPER_ID });
-        const getPaperCall = mockApiCall("getPaperById", paper);
+        const getPaperCall = mockClientCall("getPaperById", paper);
 
         await expect(getPaper(PAPER_ID)).resolves.toEqual(paper);
         expect(getPaperCall).toHaveBeenCalledExactlyOnceWith({ id: PAPER_ID });
@@ -27,7 +30,7 @@ describe("getPaper", () => {
 describe("getBackwardReferencedPapers", () => {
     test("When the references of a paper are loaded, then they are requested by its ID and returned", async () => {
         const papers = [createPaper({ id: "backward-1" })];
-        const getBackwardCall = mockApiCall("getBackwardReferencedPapers", { papers });
+        const getBackwardCall = mockClientCall("getBackwardReferencedPapers", { papers });
 
         await expect(getBackwardReferencedPapers(PAPER_ID)).resolves.toEqual(papers);
         expect(getBackwardCall).toHaveBeenCalledExactlyOnceWith({ id: PAPER_ID });
@@ -37,7 +40,7 @@ describe("getBackwardReferencedPapers", () => {
 describe("getForwardReferencedPapers", () => {
     test("When the citing papers of a paper are loaded, then they are requested by its ID and returned", async () => {
         const papers = [createPaper({ id: "forward-1" })];
-        const getForwardCall = mockApiCall("getForwardReferencedPapers", { papers });
+        const getForwardCall = mockClientCall("getForwardReferencedPapers", { papers });
 
         await expect(getForwardReferencedPapers(PAPER_ID)).resolves.toEqual(papers);
         expect(getForwardCall).toHaveBeenCalledExactlyOnceWith({ id: PAPER_ID });
@@ -47,7 +50,7 @@ describe("getForwardReferencedPapers", () => {
 describe("createPaper", () => {
     test("When a paper is created, then the paper with defaults for the missing fields is sent", async () => {
         const createdPaper = createPaper({ id: PAPER_ID, title: "New Paper" });
-        const createPaperCall = mockApiCall("createPaper", createdPaper);
+        const createPaperCall = mockClientCall("createPaper", createdPaper);
 
         await expect(createPaperInBackend({ title: "New Paper", year: 2024 })).resolves.toEqual(
             createdPaper,
@@ -58,7 +61,7 @@ describe("createPaper", () => {
     });
 
     test("When a paper that already exists is created, then it rejects with an already-exists error", async () => {
-        mockFailedApiCall("createPaper", "duplicate", "ALREADY_EXISTS");
+        mockFailedClientCall("createPaper", "duplicate", "ALREADY_EXISTS");
 
         await expect(createPaperInBackend({ title: "New Paper" })).rejects.toMatchObject({
             kind: "already-exists",
@@ -79,7 +82,7 @@ describe("updatePaperDetails", () => {
             authors: [{ firstName: "Jane", lastName: "Doe" }],
         };
         const updatedPaper = createPaper({ id: PAPER_ID, ...details });
-        const updatePaperCall = mockApiCall("updatePaper", updatedPaper);
+        const updatePaperCall = mockClientCall("updatePaper", updatedPaper);
 
         await expect(updatePaperDetails(PAPER_ID, details)).resolves.toEqual(updatedPaper);
         expect(updatePaperCall).toHaveBeenCalledExactlyOnceWith({
@@ -100,7 +103,7 @@ describe("updatePaperDetails", () => {
     });
 
     test("When some details are updated, then only those are masked", async () => {
-        const updatePaperCall = mockApiCall("updatePaper", createPaper());
+        const updatePaperCall = mockClientCall("updatePaper", createPaper());
 
         await updatePaperDetails(PAPER_ID, { title: "Title", authors: [] });
 
@@ -137,7 +140,7 @@ describe("paper calls", () => {
             () => updatePaperDetails(PAPER_ID, { title: "Title" }),
         ],
     ] as const)("When %s fails, then it rejects with an ApiError", async (_, method, run) => {
-        mockFailedApiCall(method, "backend down");
+        mockFailedClientCall(method, "backend down");
 
         await expect(run()).rejects.toBeInstanceOf(ApiError);
     });

@@ -1,4 +1,4 @@
-import { describe, expect, test } from "vitest";
+import { describe, expect, test, vi } from "vitest";
 import { Nothing } from "@se-uulm/snowballr-grpc-client/base";
 import { User } from "@se-uulm/snowballr-grpc-client/user";
 import { UserSettings } from "@se-uulm/snowballr-grpc-client/user_settings";
@@ -11,12 +11,15 @@ import {
     updateUserName,
 } from "#lib/api/user.js";
 import { createUser, createUserSettings } from "#tests/model-builder.js";
-import { mockApiCall, mockFailedApiCall } from "#tests/setupTest.js";
+import { mockClientCall, mockFailedClientCall } from "#tests/unit/api/grpc-client-mock.js";
+
+vi.mock("#lib/api/client.js", () => import("#tests/unit/api/grpc-client-mock.js"));
+vi.unmock("#lib/api/user.js");
 
 describe("getCurrentUser", () => {
     test("When the current user is loaded, then it is returned", async () => {
         const user = createUser({ id: "1" });
-        const getCurrentUserCall = mockApiCall("getCurrentUser", user);
+        const getCurrentUserCall = mockClientCall("getCurrentUser", user);
 
         await expect(getCurrentUser()).resolves.toEqual(user);
         expect(getCurrentUserCall).toHaveBeenCalledWith(Nothing);
@@ -26,7 +29,7 @@ describe("getCurrentUser", () => {
 describe("getUserById", () => {
     test("When a user is loaded, then the user with that ID is requested and returned", async () => {
         const user = createUser({ id: "7" });
-        const getUserByIdCall = mockApiCall("getUserById", user);
+        const getUserByIdCall = mockClientCall("getUserById", user);
 
         await expect(getUserById("7")).resolves.toEqual(user);
         expect(getUserByIdCall).toHaveBeenCalledWith({ id: "7" });
@@ -36,7 +39,7 @@ describe("getUserById", () => {
 describe("updateUserName", () => {
     test("When a user is renamed, then only the first and last name are masked", async () => {
         const renamedUser = createUser({ id: "7", firstName: "Peter", lastName: "Fox" });
-        const updateUserCall = mockApiCall("updateUser", renamedUser);
+        const updateUserCall = mockClientCall("updateUser", renamedUser);
 
         await expect(updateUserName("7", { firstName: "Peter", lastName: "Fox" })).resolves.toEqual(
             renamedUser,
@@ -51,7 +54,7 @@ describe("updateUserName", () => {
 describe("getUserSettings", () => {
     test("When the user settings are loaded, then they are returned", async () => {
         const userSettings = createUserSettings();
-        const getUserSettingsCall = mockApiCall("getUserSettings", userSettings);
+        const getUserSettingsCall = mockClientCall("getUserSettings", userSettings);
 
         await expect(getUserSettings()).resolves.toEqual(userSettings);
         expect(getUserSettingsCall).toHaveBeenCalledWith(Nothing);
@@ -64,7 +67,7 @@ describe("setDefaultFetchers", () => {
         const updatedSettings = UserSettings.create({
             defaultProjectSettings: { fetchers },
         });
-        const updateUserSettingsCall = mockApiCall("updateUserSettings", updatedSettings);
+        const updateUserSettingsCall = mockClientCall("updateUserSettings", updatedSettings);
 
         await expect(setDefaultFetchers(fetchers)).resolves.toEqual(updatedSettings);
         expect(updateUserSettingsCall).toHaveBeenCalledExactlyOnceWith({
@@ -84,7 +87,7 @@ describe("user calls", () => {
         ["getUserSettings", () => getUserSettings()],
         ["updateUserSettings", () => setDefaultFetchers({})],
     ] as const)("When %s fails, then it rejects with an ApiError", async (method, run) => {
-        mockFailedApiCall(method, "backend down");
+        mockFailedClientCall(method, "backend down");
 
         await expect(run()).rejects.toBeInstanceOf(ApiError);
     });

@@ -1,7 +1,12 @@
 import { beforeEach, describe, expect, test } from "vitest";
 import { load } from "#routes/paper/[paperId]/+page.js";
 import { createPaper } from "#tests/model-builder.js";
-import { mockApiCall, mockFailedApiCall } from "#tests/setupTest.js";
+import { mockApi, mockFailedApi } from "#tests/setupTest.js";
+import {
+    getBackwardReferencedPapers,
+    getForwardReferencedPapers,
+    getPaper,
+} from "#lib/api/paper.js";
 
 type PaperPageData = Record<
     "loadingPaper" | "backwardReferencedPapers" | "forwardReferencedPapers",
@@ -26,31 +31,29 @@ async function settle(data: PaperPageData) {
 
 describe("Paper page loader", () => {
     beforeEach(() => {
-        mockApiCall("getPaperById", paper);
-        mockApiCall("getBackwardReferencedPapers", { papers: backwardPapers });
-        mockApiCall("getForwardReferencedPapers", { papers: forwardPapers });
+        mockApi(getPaper, paper);
+        mockApi(getBackwardReferencedPapers, backwardPapers);
+        mockApi(getForwardReferencedPapers, forwardPapers);
     });
 
     test("When the page loads, then the paper and its references are requested by the paper ID", async () => {
-        const getPaperCall = mockApiCall("getPaperById", paper);
-        const getBackwardCall = mockApiCall("getBackwardReferencedPapers", {
-            papers: backwardPapers,
-        });
-        const getForwardCall = mockApiCall("getForwardReferencedPapers", { papers: forwardPapers });
+        const getPaperCall = mockApi(getPaper, paper);
+        const getBackwardCall = mockApi(getBackwardReferencedPapers, backwardPapers);
+        const getForwardCall = mockApi(getForwardReferencedPapers, forwardPapers);
 
         const data = loadPaperPage();
 
         await expect(data.loadingPaper).resolves.toEqual(paper);
         await expect(data.backwardReferencedPapers).resolves.toEqual(backwardPapers);
         await expect(data.forwardReferencedPapers).resolves.toEqual(forwardPapers);
-        expect(getPaperCall).toHaveBeenCalledExactlyOnceWith({ id: "paper-1" });
-        expect(getBackwardCall).toHaveBeenCalledExactlyOnceWith({ id: "paper-1" });
-        expect(getForwardCall).toHaveBeenCalledExactlyOnceWith({ id: "paper-1" });
+        expect(getPaperCall).toHaveBeenCalledExactlyOnceWith("paper-1");
+        expect(getBackwardCall).toHaveBeenCalledExactlyOnceWith("paper-1");
+        expect(getForwardCall).toHaveBeenCalledExactlyOnceWith("paper-1");
     });
 
     test("When loading the references fails, then only the references fail to load", async () => {
-        mockFailedApiCall("getBackwardReferencedPapers", "backend down");
-        mockFailedApiCall("getForwardReferencedPapers", "backend down");
+        mockFailedApi(getBackwardReferencedPapers);
+        mockFailedApi(getForwardReferencedPapers);
 
         const data = loadPaperPage();
 
@@ -62,7 +65,7 @@ describe("Paper page loader", () => {
     });
 
     test("When loading the paper fails, then nothing loads", async () => {
-        mockFailedApiCall("getPaperById", "backend down");
+        mockFailedApi(getPaper);
 
         const data = loadPaperPage();
 

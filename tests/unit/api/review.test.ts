@@ -1,14 +1,17 @@
-import { describe, expect, test } from "vitest";
+import { describe, expect, test, vi } from "vitest";
 import { ReviewDecision } from "@se-uulm/snowballr-grpc-client/review";
 import { ApiError } from "#lib/api/errors.js";
 import { createReview } from "#lib/api/review.js";
 import { createReview as buildReview } from "#tests/model-builder.js";
-import { mockApiCall, mockFailedApiCall } from "#tests/setupTest.js";
+import { mockClientCall, mockFailedClientCall } from "#tests/unit/api/grpc-client-mock.js";
+
+vi.mock("#lib/api/client.js", () => import("#tests/unit/api/grpc-client-mock.js"));
+vi.unmock("#lib/api/review.js");
 
 describe("createReview", () => {
     test("When a review is created, then the project paper, the decision and the criteria are sent", async () => {
         const review = buildReview({ id: "r1", decision: ReviewDecision.ACCEPTED });
-        const createReviewCall = mockApiCall("createReview", review);
+        const createReviewCall = mockClientCall("createReview", review);
 
         await expect(createReview("pp-1", ReviewDecision.ACCEPTED, ["c1", "c2"])).resolves.toEqual(
             review,
@@ -21,7 +24,7 @@ describe("createReview", () => {
     });
 
     test("When creating the review fails, then it rejects with an ApiError", async () => {
-        mockFailedApiCall("createReview", "backend down");
+        mockFailedClientCall("createReview", "backend down");
 
         await expect(createReview("pp-1", ReviewDecision.DECLINED, [])).rejects.toBeInstanceOf(
             ApiError,
