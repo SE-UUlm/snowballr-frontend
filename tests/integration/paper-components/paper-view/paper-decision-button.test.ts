@@ -28,6 +28,8 @@ vi.mock("svelte-sonner", () => ({
 
 type CombinedContext = SelectedCriteriaContext | WasReviewedContext | IsProjectArchivedContext;
 
+const project = createProject({ id: "project-1" });
+
 describe("PaperDecisionButton", () => {
     test("When the variant is 'accept', then button is visualized and acts as the accept button ", async () => {
         const mockCall = mockApi(createReview, buildReview());
@@ -39,6 +41,7 @@ describe("PaperDecisionButton", () => {
             ]),
             props: {
                 variant: "accepted",
+                project,
                 loadingProjectPaper: Promise.resolve(ProjectPapers.demoProjectPaper1),
             },
         });
@@ -56,7 +59,8 @@ describe("PaperDecisionButton", () => {
 
         await userEvent.click(acceptButton);
         expect(mockCall).toHaveBeenCalledExactlyOnceWith(
-            ProjectPapers.demoProjectPaper1.id,
+            project.id,
+            ProjectPapers.demoProjectPaper1.paper!.id,
             ReviewDecision.ACCEPTED,
             ["1"],
         );
@@ -72,6 +76,7 @@ describe("PaperDecisionButton", () => {
             ]),
             props: {
                 variant: "declined",
+                project,
                 loadingProjectPaper: Promise.resolve(ProjectPapers.demoProjectPaper1),
             },
         });
@@ -89,7 +94,8 @@ describe("PaperDecisionButton", () => {
 
         await userEvent.click(declineButton);
         expect(mockCall).toHaveBeenCalledExactlyOnceWith(
-            ProjectPapers.demoProjectPaper1.id,
+            project.id,
+            ProjectPapers.demoProjectPaper1.paper!.id,
             ReviewDecision.DECLINED,
             ["1"],
         );
@@ -105,6 +111,7 @@ describe("PaperDecisionButton", () => {
             ]),
             props: {
                 variant: "maybe",
+                project,
                 loadingProjectPaper: Promise.resolve(ProjectPapers.demoProjectPaper1),
             },
         });
@@ -122,7 +129,8 @@ describe("PaperDecisionButton", () => {
 
         await userEvent.click(maybeButton);
         expect(mockCall).toHaveBeenCalledExactlyOnceWith(
-            ProjectPapers.demoProjectPaper1.id,
+            project.id,
+            ProjectPapers.demoProjectPaper1.paper!.id,
             ReviewDecision.MAYBE,
             ["1"],
         );
@@ -140,6 +148,7 @@ describe("PaperDecisionButton", () => {
             ]),
             props: {
                 variant: "accepted",
+                project,
                 isSubmittingReview,
                 loadingProjectPaper: Promise.resolve(ProjectPapers.demoProjectPaper1),
             },
@@ -160,7 +169,8 @@ describe("PaperDecisionButton", () => {
         await userEvent.click(acceptButton);
         await waitFor(() =>
             expect(retriedCall).toHaveBeenCalledExactlyOnceWith(
-                ProjectPapers.demoProjectPaper1.id,
+                project.id,
+                ProjectPapers.demoProjectPaper1.paper!.id,
                 ReviewDecision.ACCEPTED,
                 ["1"],
             ),
@@ -175,6 +185,7 @@ describe("PaperDecisionButton", () => {
             ]),
             props: {
                 variant: "accepted",
+                project,
                 userReview: buildReview(),
                 loadingProjectPaper: Promise.resolve(ProjectPapers.demoProjectPaper1),
             },
@@ -193,6 +204,7 @@ describe("PaperDecisionButton", () => {
             ]),
             props: {
                 variant: "accepted",
+                project,
                 loadingProjectPaper: Promise.resolve(ProjectPapers.demoProjectPaper1),
             },
         });
@@ -204,9 +216,8 @@ describe("PaperDecisionButton", () => {
     test("When the review is submitted and the next paper opens, then no 'No more papers' toast is shown", async () => {
         vi.mocked(toast.info).mockClear();
         mockApi(createReview, buildReview());
-        const project = createProject();
-        const currentPaper = createProjectPaper({ id: "current", localId: "1" });
-        const nextPaper = createProjectPaper({ id: "next", localId: "2" });
+        const currentPaper = createProjectPaper({ localId: "1" });
+        const nextPaper = createProjectPaper({ localId: "2" });
 
         const { rerender } = render(PaperDecisionButton, {
             context: new Map<symbol, CombinedContext>([
@@ -215,13 +226,13 @@ describe("PaperDecisionButton", () => {
             ]),
             props: {
                 variant: "accepted",
-                loadingProject: Promise.resolve(project),
+                project,
                 loadingProjectPaper: Promise.resolve(currentPaper),
                 nextProjectPaper: nextPaper,
             },
         });
         projectPaperLoading.isLoading = false;
-        // Like the navigation button, which forgets the neighbour once the next paper loads
+        // Like the navigation button, which forgets the neighbor once the next paper loads
         vi.mocked(goto).mockImplementationOnce(async () => {
             await rerender({ nextProjectPaper: undefined });
         });
@@ -243,6 +254,7 @@ describe("PaperDecisionButton", () => {
             ]),
             props: {
                 variant: "accepted",
+                project,
                 loadingProjectPaper: Promise.resolve(createProjectPaper()),
             },
         });
@@ -262,6 +274,7 @@ describe("PaperDecisionButton", () => {
             ]),
             props: {
                 variant: "declined",
+                project,
                 isSubmittingReview: { value: true },
                 loadingProjectPaper: Promise.resolve(createProjectPaper()),
             },
@@ -283,6 +296,7 @@ describe("PaperDecisionButton", () => {
             ]),
             props: {
                 variant: "maybe",
+                project,
                 loadingProjectPaper: Promise.resolve(projectPaper),
             },
         });
@@ -293,7 +307,8 @@ describe("PaperDecisionButton", () => {
 
         await waitFor(() =>
             expect(createReviewCall).toHaveBeenCalledExactlyOnceWith(
-                projectPaper.id,
+                project.id,
+                projectPaper.paper!.id,
                 ReviewDecision.MAYBE,
                 [],
             ),

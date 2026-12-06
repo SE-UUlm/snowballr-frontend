@@ -69,7 +69,6 @@ export const test = base.extend<ProjectPaperViewPageFixtures>({
             ).toBeVisible();
             await use(projectPaperViewPage);
         } finally {
-            if (paper) await apiClient.removePaperFromProject({ id: paper.id });
             if (project) await apiClient.softDeleteProject({ id: project.id });
         }
     },
@@ -77,7 +76,6 @@ export const test = base.extend<ProjectPaperViewPageFixtures>({
     decideOnPaper: async ({ page, apiClient }, use) => {
         const projectPaperViewPage = new ProjectPaperViewPageModel(page);
 
-        const projectPaperIds: string[] = [];
         try {
             const project: Project = await apiClient.createProject({
                 name: projectPaperViewPage.projectName,
@@ -128,7 +126,6 @@ export const test = base.extend<ProjectPaperViewPageFixtures>({
                     paperId: paper.id,
                     stage: 0n,
                 }).response;
-                projectPaperIds.push(projectPaper.id);
                 projectPaperViewPage.localProjectPaperIds.push(projectPaper.localId);
                 projectPaperViewPage.projectPaperNames.push(projectPaper.paper!.title);
             }
@@ -137,9 +134,6 @@ export const test = base.extend<ProjectPaperViewPageFixtures>({
             await expect(new HomePageModel(page).heading).toBeVisible();
             await use(projectPaperViewPage);
         } finally {
-            for (const paperId of projectPaperIds) {
-                await apiClient.removePaperFromProject({ id: paperId });
-            }
             await apiClient.softDeleteProject({ id: projectPaperViewPage.projectId });
         }
     },
@@ -147,7 +141,6 @@ export const test = base.extend<ProjectPaperViewPageFixtures>({
     paperNavigation: async ({ page, apiClient }, use) => {
         const projectPaperViewPage = new ProjectPaperViewPageModel(page);
 
-        const projectPaperIds: string[] = [];
         try {
             const project: Project = await apiClient.createProject({
                 name: projectPaperViewPage.projectName,
@@ -168,12 +161,12 @@ export const test = base.extend<ProjectPaperViewPageFixtures>({
                     paperId: paper.id,
                     stage: 0n,
                 }).response;
-                projectPaperIds.push(projectPaper.id);
                 projectPaperViewPage.localProjectPaperIds.push(projectPaper.localId);
                 projectPaperViewPage.projectPaperNames.push(projectPaper.paper!.title);
                 if (parseInt(projectPaper.localId, 10) % 2 !== 0) {
                     await apiClient.createReview({
-                        projectPaperId: projectPaper.id,
+                        projectId: projectPaperViewPage.projectId,
+                        paperId: paper.id,
                         ...Reviews.demoReview1,
                     });
                 }
@@ -183,9 +176,6 @@ export const test = base.extend<ProjectPaperViewPageFixtures>({
             await expect(new HomePageModel(page).heading).toBeVisible();
             await use(projectPaperViewPage);
         } finally {
-            for (const paperId of projectPaperIds) {
-                await apiClient.removePaperFromProject({ id: paperId });
-            }
             await apiClient.softDeleteProject({ id: projectPaperViewPage.projectId });
         }
     },

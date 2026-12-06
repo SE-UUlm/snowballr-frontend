@@ -49,7 +49,6 @@ export const test = base.extend<ProjectDashboardPageFixtures>({
             ).toBeVisible();
             await use(projectDashboardPage);
         } finally {
-            if (paper) apiClient.removePaperFromProject({ id: paper.id });
             if (project) await apiClient.softDeleteProject({ id: project.id });
         }
     },

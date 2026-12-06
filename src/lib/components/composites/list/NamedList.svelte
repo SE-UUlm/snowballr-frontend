@@ -80,7 +80,7 @@ Usage:
                 .catch(() => ({}))}
         groupSelector={(paper) => paper.projectId!}
         items={openReviews}
-        keySelector={(paper) => paper.paper.id}
+        keySelector={(paper) => `${paper.projectId}/${getDisplayPaperId(paper.paper)}`}
         listName="Project papers"
         numberOfSkeletons={10}
         showNumberOfListItems={true}

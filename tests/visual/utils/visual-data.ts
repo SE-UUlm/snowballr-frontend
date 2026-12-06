@@ -1,12 +1,7 @@
 import type { AuthSnowballRClient } from "#tests/e2e/utils/helper/mock-backend.js";
 import { CriterionCategory } from "@se-uulm/snowballr-grpc-client/criterion";
 import type { Paper } from "@se-uulm/snowballr-grpc-client/paper";
-import {
-    PaperDecision,
-    Project,
-    Project_Paper,
-    ProjectStatus,
-} from "@se-uulm/snowballr-grpc-client/project";
+import { PaperDecision, Project, ProjectStatus } from "@se-uulm/snowballr-grpc-client/project";
 import { ReviewDecision } from "@se-uulm/snowballr-grpc-client/review";
 
 /*
@@ -109,31 +104,40 @@ export const PAPERS = {
 export type PaperKey = keyof typeof PAPERS;
 
 /**
- * Which papers are part of the active project, in which stage, how the user reviewed them, and
- * which final decision the paper has.
+ * Which papers are part of the active project, in which stage, and how the user reviewed them.
+ * The backend derives the final decision of a paper from its reviews, see `DECISION_MATRIX`.
  */
 const PROJECT_PAPERS: {
     paper: PaperKey;
     stage: bigint;
     review?: ReviewDecision;
-    decision?: PaperDecision;
 }[] = [
-    {
-        paper: "contractTesting",
-        stage: 0n,
-        review: ReviewDecision.ACCEPTED,
-        decision: PaperDecision.ACCEPTED,
-    },
-    {
-        paper: "chaosEngineering",
-        stage: 0n,
-        review: ReviewDecision.DECLINED,
-        decision: PaperDecision.DECLINED,
-    },
+    { paper: "contractTesting", stage: 0n, review: ReviewDecision.ACCEPTED },
+    { paper: "chaosEngineering", stage: 0n, review: ReviewDecision.DECLINED },
     { paper: "endToEndFlakiness", stage: 0n },
     { paper: "serviceVirtualization", stage: 1n },
     { paper: "testSelection", stage: 1n },
 ];
+
+/**
+ * One review decides a paper of the active project: an accepting review accepts it, a declining one
+ * declines it, and a "maybe" leaves it in review.
+ */
+const DECISION_MATRIX = {
+    numberOfReviewers: 1,
+    patterns: (
+        [
+            [ReviewDecision.ACCEPTED, PaperDecision.ACCEPTED],
+            [ReviewDecision.DECLINED, PaperDecision.DECLINED],
+            [ReviewDecision.MAYBE, PaperDecision.IN_REVIEW],
+        ] as const
+    ).map(([review, decision]) => ({
+        entries: [ReviewDecision.ACCEPTED, ReviewDecision.DECLINED, ReviewDecision.MAYBE].map(
+            (reviewDecision) => ({ reviewDecision, count: reviewDecision === review ? 1n : 0n }),
+        ),
+        decision,
+    })),
+};
 
 const CRITERIA = [
     {
@@ -162,8 +166,6 @@ export type VisualData = {
     activeProjectId: string;
     archivedProjectId: string;
     paperIds: Record<PaperKey, string>;
-    /** Project paper ids of the active project, keyed by paper. */
-    projectPaperIds: Record<PaperKey, string>;
     criterionIds: string[];
 };
 
@@ -177,6 +179,14 @@ export async function seedVisualData(apiClient: AuthSnowballRClient): Promise<Vi
     await apiClient.updateProject({
         project: Project.create({ id: archivedProject.id, status: ProjectStatus.ARCHIVED }),
         mask: { paths: ["project.status"] },
+    }).response;
+
+    await apiClient.updateProject({
+        project: Project.create({
+            id: activeProject.id,
+            settings: { decisionMatrix: DECISION_MATRIX },
+        }),
+        mask: { paths: ["project.settings.decision_matrix"] },
     }).response;
 
     const criterionIds: string[] = [];
@@ -198,31 +208,22 @@ export async function seedVisualData(apiClient: AuthSnowballRClient): Promise<Vi
         paperIds[key] = created.id;
     }
 
-    const projectPaperIds = {} as Record<PaperKey, string>;
-    for (const { paper, stage, review, decision } of PROJECT_PAPERS) {
-        const projectPaper = await apiClient.addPaperToProject({
+    for (const { paper, stage, review } of PROJECT_PAPERS) {
+        await apiClient.addPaperToProject({
             projectId: activeProject.id,
             paperId: paperIds[paper],
             stage,
         }).response;
-        projectPaperIds[paper] = projectPaper.id;
 
         if (review !== undefined) {
             await apiClient.createReview({
-                projectPaperId: projectPaper.id,
+                projectId: activeProject.id,
+                paperId: paperIds[paper],
                 decision: review,
                 selectedCriteriaIds:
                     review === ReviewDecision.ACCEPTED
                         ? criterionIds.slice(0, 2)
                         : [criterionIds[2]],
-            }).response;
-        }
-
-        if (decision !== undefined) {
-            // Explicit mask: never derive it from `Project_Paper.create`, which fills in defaults.
-            await apiClient.updateProjectPaper({
-                projectPaper: Project_Paper.create({ id: projectPaper.id, decision }),
-                mask: { paths: ["project_paper.decision"] },
             }).response;
         }
     }
@@ -240,7 +241,6 @@ export async function seedVisualData(apiClient: AuthSnowballRClient): Promise<Vi
         activeProjectId: activeProject.id,
         archivedProjectId: archivedProject.id,
         paperIds,
-        projectPaperIds,
         criterionIds,
     };
 }

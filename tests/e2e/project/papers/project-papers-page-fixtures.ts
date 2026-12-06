@@ -33,7 +33,7 @@ export const test = base.extend<ProjectPapersPageFixtures>({
      * Create a project with 2 stages and `NUM_PAPERS_PER_STAGE` papers in each stage.
      * The papers are created with unique titles and authors.
      * The papers are added to the project in the order they are created.
-     * The project paper ids are stored in `projectPaperIds` for later use.
+     * The local project paper ids are stored in `localProjectPaperIds` for later use.
      */
     projectPapersPage: async ({ page, apiClient }, use) => {
         const projectPapersPage = new ProjectPapersPageModel(page);
@@ -75,7 +75,7 @@ export const test = base.extend<ProjectPapersPageFixtures>({
                 }).response;
             });
             for (const projectPaper of projectPaperPromises) {
-                projectPapersPage.projectPaperIds.push((await projectPaper).id);
+                projectPapersPage.localProjectPaperIds.push((await projectPaper).localId);
             }
 
             await page.goto(`project/${projectPapersPage.projectId}/papers`);
@@ -83,11 +83,8 @@ export const test = base.extend<ProjectPapersPageFixtures>({
 
             await use(projectPapersPage);
         } finally {
-            // Remove the project papers and soft delete the project after all tests.
+            // Soft delete the project after all tests.
             // TODO: Delete all papers from the mock backend (Currently not supported).
-            projectPapersPage.projectPaperIds.forEach((id) =>
-                apiClient.removePaperFromProject({ id: id }),
-            );
             apiClient.softDeleteProject({ id: projectPapersPage.projectId });
         }
     },

@@ -34,27 +34,29 @@ export async function getProjectPaperByLocalId(
 }
 
 /**
- * Loads the paper that follows a project paper in its project, by local ID.
+ * Loads the paper that follows a project paper in its project.
  *
  * Rejects with kind `"failed-precondition"` if the paper is the last one of the project.
  *
- * @param projectPaperId - The ID of the project paper
+ * @param projectId - The ID of the project
+ * @param paperId - The ID of the project paper
  * @returns The next project paper
  */
-export async function getNextPaper(projectPaperId: string): Promise<Project_Paper> {
-    return call(() => client.getNextPaper({ id: projectPaperId }));
+export async function getNextPaper(projectId: string, paperId: string): Promise<Project_Paper> {
+    return call(() => client.getNextPaper({ projectId: projectId, paperId: paperId }));
 }
 
 /**
- * Loads the paper that precedes a project paper in its project, by local ID.
+ * Loads the paper that precedes a project paper in its project.
  *
  * Rejects with kind `"failed-precondition"` if the paper is the first one of the project.
  *
- * @param projectPaperId - The ID of the project paper
+ * @param projectId - The ID of the project
+ * @param paperId - The ID of the project paper
  * @returns The previous project paper
  */
-export async function getPreviousPaper(projectPaperId: string): Promise<Project_Paper> {
-    return call(() => client.getPreviousPaper({ id: projectPaperId }));
+export async function getPreviousPaper(projectId: string, paperId: string): Promise<Project_Paper> {
+    return call(() => client.getPreviousPaper({ projectId: projectId, paperId: paperId }));
 }
 
 /**
@@ -63,11 +65,15 @@ export async function getPreviousPaper(projectPaperId: string): Promise<Project_
  *
  * Rejects with kind `"failed-precondition"` if there is no paper left to review.
  *
- * @param projectPaperId - The ID of the project paper to continue from
+ * @param projectId - The ID of the project
+ * @param paperId - The ID of the project paper
  * @returns The next project paper to review
  */
-export async function getNextPaperToReview(projectPaperId: string): Promise<Project_Paper> {
-    return call(() => client.getNextPaperToReview({ id: projectPaperId }));
+export async function getNextPaperToReview(
+    projectId: string,
+    paperId: string,
+): Promise<Project_Paper> {
+    return call(() => client.getNextPaperToReview({ projectId: projectId, paperId: paperId }));
 }
 
 /**

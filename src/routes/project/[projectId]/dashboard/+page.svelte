@@ -3,6 +3,7 @@
     import ProjectNavigationBar from "#lib/components/composites/navigation-bar/ProjectNavigationBar.svelte";
     import PaperListEntrySkeleton from "#lib/components/composites/paper-components/PaperListEntrySkeleton.svelte";
     import NamedList from "#lib/components/composites/list/NamedList.svelte";
+    import { getDisplayPaperId } from "#lib/utils/common-helper.js";
     import PaperListEntry from "#lib/components/composites/paper-components/PaperListEntry.svelte";
     import ProjectInformation from "#lib/components/composites/statistics/ProjectInformation.svelte";
     import StageProgress from "#lib/components/composites/statistics/StageProgress.svelte";
@@ -31,7 +32,7 @@
         <NamedList
             emptyHint="No open reviews."
             items={openReviews}
-            keySelector={(review) => review.paper.id}
+            keySelector={(review) => getDisplayPaperId(review.paper)}
             listName="Open Reviews"
             numberOfSkeletons={10}
             showNumberOfListItems={true}

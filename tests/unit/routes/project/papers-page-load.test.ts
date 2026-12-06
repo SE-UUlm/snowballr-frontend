@@ -77,9 +77,9 @@ describe("Papers page loader", () => {
 
     test("When the papers load, then they are grouped by stage and sorted by local ID", async () => {
         const papers = [
-            createProjectPaper({ id: "a", stage: 1n, localId: "10" }),
-            createProjectPaper({ id: "b", stage: 0n, localId: "5" }),
-            createProjectPaper({ id: "c", stage: 1n, localId: "2" }),
+            createProjectPaper({ stage: 1n, localId: "10" }),
+            createProjectPaper({ stage: 0n, localId: "5" }),
+            createProjectPaper({ stage: 1n, localId: "2" }),
         ];
         mockApi(listProjectPapers, papers);
 

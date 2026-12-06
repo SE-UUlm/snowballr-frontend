@@ -6,6 +6,9 @@ importers:
   .:
     configDependencies: {}
     packageManagerDependencies:
+      '@pnpm/exe':
+        specifier: 12.22.0
+        version: 12.22.0
       pnpm:
         specifier: 12.22.0
         version: 12.22.0
@@ -94,6 +97,11 @@ packages:
     cpu: [x64]
     os: [win32]
 
+  '@pnpm/exe@12.22.0':
+    resolution: {integrity: sha512-WRo/YKEo/bkvlZ/w6yDpF40xcM502lwsLAxZsiVYaW/OBCELnCQM5i9jlpQ825DP0FCXU6CRrUitM5Gq4drkIQ==}
+    engines: {node: '>=18'}
+    hasBin: true
+
   pnpm@12.22.0:
     resolution: {integrity: sha512-iUlAo9mlffpv03OZD7TkHgnC8tdtmC7R11J105Jn+Yj7Ti1AkAy+mSHGjZfGeqGhCW0nZjPbJI97NJJ6yd23pA==}
     engines: {node: '>=18'}
@@ -146,6 +154,24 @@ snapshots:
   '@pnpm/exe.win32-x64@12.22.0':
     optional: true
 
+  '@pnpm/exe@12.22.0':
+    optionalDependencies:
+      '@pnpm/exe.android-arm64': 12.22.0
+      '@pnpm/exe.android-x64': 12.22.0
+      '@pnpm/exe.darwin-arm64': 12.22.0
+      '@pnpm/exe.darwin-x64': 12.22.0
+      '@pnpm/exe.freebsd-x64': 12.22.0
+      '@pnpm/exe.linux-arm64': 12.22.0
+      '@pnpm/exe.linux-arm64-musl': 12.22.0
+      '@pnpm/exe.linux-ppc64': 12.22.0
+      '@pnpm/exe.linux-riscv64': 12.22.0
+      '@pnpm/exe.linux-s390x': 12.22.0
+      '@pnpm/exe.linux-x64': 12.22.0
+      '@pnpm/exe.linux-x64-musl': 12.22.0
+      '@pnpm/exe.netbsd-x64': 12.22.0
+      '@pnpm/exe.win32-arm64': 12.22.0
+      '@pnpm/exe.win32-x64': 12.22.0
+
   pnpm@12.22.0:
     optionalDependencies:
       '@pnpm/exe.android-arm64': 12.22.0
@@ -197,8 +223,8 @@ importers:
         specifier: ^2.11.1
         version: 2.11.1
       '@se-uulm/snowballr-grpc-client':
-        specifier: 0.2.1-beta.2b3ade1
-        version: 0.2.1-beta.2b3ade1(@protobuf-ts/runtime-rpc@2.11.1)(@protobuf-ts/runtime@2.11.1)
+        specifier: 0.2.1-beta.ade9027
+        version: 0.2.1-beta.ade9027(@protobuf-ts/runtime-rpc@2.11.1)(@protobuf-ts/runtime@2.11.1)
       '@svelte-put/shortcut':
         specifier: ^4.2.0
         version: 4.2.0(svelte@5.57.3(@typescript-eslint/types@8.74.0))
@@ -661,8 +687,8 @@ packages:
   '@rolldown/pluginutils@1.0.1':
     resolution: {integrity: sha512-2j9bGt5Jh8hj+vPtgzPtl72j0yRxHAyumoo6TNfAjsLB04UtpSvPbPcDcBMxz7n+9CYB0c1GxQFxYRg2jimqGw==}
 
-  '@se-uulm/snowballr-grpc-client@0.2.1-beta.2b3ade1':
-    resolution: {integrity: sha512-V2ULvI0OY1QPu7w8dNCn38cyJWutKU3lTh1+MKWLxeWKCeHQntjr4CyU07v4FvTmdr54LgK1bQxhkhhFSINOfQ==}
+  '@se-uulm/snowballr-grpc-client@0.2.1-beta.ade9027':
+    resolution: {integrity: sha512-smwqCDoMiN15SHl6v3Av2CUtB9qVf9in1WXy8T27ay0Aqv/c13lBZazxRlvgiTPqMHTIFn0VZXUPOCxYWZuqNA==}
     peerDependencies:
       '@protobuf-ts/runtime': ^2.11.1
       '@protobuf-ts/runtime-rpc': ^2.11.1
@@ -2955,7 +2981,7 @@ snapshots:
 
   '@rolldown/pluginutils@1.0.1': {}
 
-  '@se-uulm/snowballr-grpc-client@0.2.1-beta.2b3ade1(@protobuf-ts/runtime-rpc@2.11.1)(@protobuf-ts/runtime@2.11.1)':
+  '@se-uulm/snowballr-grpc-client@0.2.1-beta.ade9027(@protobuf-ts/runtime-rpc@2.11.1)(@protobuf-ts/runtime@2.11.1)':
     dependencies:
       '@protobuf-ts/runtime': 2.11.1
       '@protobuf-ts/runtime-rpc': 2.11.1

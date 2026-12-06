@@ -118,7 +118,7 @@ describe("Check the (review) status of a paper", () => {
 
         const papers: Project_Paper[] = Array.from({ length: 3 }, (_, i) =>
             createProjectPaper({
-                id: `${i}`,
+                localId: `${i}`,
                 decision: decisions[i].finalDecision,
                 reviews: [decisions[i].reviews],
             }),
