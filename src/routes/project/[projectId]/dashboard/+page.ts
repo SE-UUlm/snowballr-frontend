@@ -10,7 +10,7 @@ import {
 import type { ProjectInformationInterface } from "#lib/components/composites/statistics/ProjectInformation.svelte";
 import type { PaperListEntryInterface } from "#lib/components/composites/paper-components/PaperListEntry.svelte";
 import type { StageProgressInterface } from "#lib/components/composites/statistics/StageProgress.svelte";
-import { sumBy } from "#lib/utils/common-helper.js";
+import { comparePaperId, sumBy } from "#lib/utils/common-helper.js";
 
 /**
  * Parses a Timestamp object into a date object.
@@ -84,7 +84,7 @@ export const load: PageLoad = async ({ params, parent }) => {
                     const stageComparison = Number(a.paper.stage - b.paper.stage);
                     if (stageComparison !== 0) return stageComparison;
 
-                    return a.paper.localId.localeCompare(b.paper.localId);
+                    return comparePaperId(a.paper.localId, b.paper.localId);
                 }),
         )
         .catch(() => {

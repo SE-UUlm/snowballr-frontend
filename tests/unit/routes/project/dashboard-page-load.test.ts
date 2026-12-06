@@ -83,11 +83,11 @@ describe("Dashboard page loader", () => {
         await expect(stageProgress).resolves.toEqual({ stage: 1n, decisions: statistics });
     });
 
-    test("When the dashboard loads, then the papers to review are sorted by stage and then by local ID", async () => {
+    test("When the dashboard loads, then the papers to review are sorted by stage and then numerically by local ID", async () => {
         const papers = [
-            createProjectPaper({ stage: 1n, localId: "2" }),
-            createProjectPaper({ stage: 0n, localId: "5" }),
             createProjectPaper({ stage: 1n, localId: "10" }),
+            createProjectPaper({ stage: 0n, localId: "5" }),
+            createProjectPaper({ stage: 1n, localId: "2" }),
         ];
         const getPapersCall = mockApi(getPapersToReview, papers);
 
