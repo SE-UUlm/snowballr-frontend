@@ -226,7 +226,7 @@ Usage:
 -->
 <Tooltip
     class={cn(
-        "text-primary max-w-[20rem] flex-grow-1000 shadow-lg",
+        "text-primary max-w-[20rem] flex-grow-1000 shadow-lg select-none",
         paperDecisionButtonVariants({ variant: variant }),
     )}
     data-testid={`decision-button-${variant}`}
