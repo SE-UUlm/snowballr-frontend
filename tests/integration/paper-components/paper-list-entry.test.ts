@@ -43,7 +43,6 @@ describe("PaperListEntryComponent", () => {
         render(PaperEntry, {
             props: {
                 paper: {
-                    id: "0",
                     localId: "0",
                     paper: Papers.demoPaper1,
                     stage: 0n,
@@ -95,7 +94,6 @@ describe("PaperListEntryComponent", () => {
         render(PaperEntry, {
             props: {
                 paper: {
-                    id: "0",
                     localId: "0",
                     paper: Papers.demoPaper1,
                     stage: 0n,
@@ -130,7 +128,6 @@ describe("PaperListEntryComponent", () => {
         render(PaperEntry, {
             props: {
                 paper: {
-                    id: "0",
                     localId: "0",
                     paper: Papers.demoPaper1,
                     stage: 0n,
@@ -163,7 +160,6 @@ describe("PaperListEntryComponent", () => {
         const context = new Map([[REVIEWER_LOOKUP_KEY, createReviewerLookup()]]);
         const papers = ["1", "2", "3"].map((id) =>
             createProjectPaper({
-                id,
                 localId: id,
                 reviews: [createReview({ id: `review-${id}`, userId: "1" })],
             }),

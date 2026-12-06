@@ -16,11 +16,10 @@ export const navigatePaper = async function (
     direction: "left" | "right",
     loadingProjectPaper: Promise<Project_Paper | undefined>,
     paperQueue: Project_Paper[],
-    loadingProject?: Promise<Project>,
+    loadingProject: Promise<Project>,
     nextProjectPaper?: Project_Paper,
     previousProjectPaper?: Project_Paper,
 ) {
-    if (!loadingProject) return;
     const project = await loadingProject;
     if (direction === "right" && nextProjectPaper) {
         const paper = await loadingProjectPaper;

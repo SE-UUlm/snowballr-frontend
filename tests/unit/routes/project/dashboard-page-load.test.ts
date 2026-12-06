@@ -85,9 +85,9 @@ describe("Dashboard page loader", () => {
 
     test("When the dashboard loads, then the papers to review are sorted by stage and then by local ID", async () => {
         const papers = [
-            createProjectPaper({ id: "a", stage: 1n, localId: "2" }),
-            createProjectPaper({ id: "b", stage: 0n, localId: "5" }),
-            createProjectPaper({ id: "c", stage: 1n, localId: "10" }),
+            createProjectPaper({ stage: 1n, localId: "2" }),
+            createProjectPaper({ stage: 0n, localId: "5" }),
+            createProjectPaper({ stage: 1n, localId: "10" }),
         ];
         const getPapersCall = mockApi(getPapersToReview, papers);
 

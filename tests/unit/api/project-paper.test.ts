@@ -21,7 +21,10 @@ const PROJECT_ID = "project-1";
 
 describe("listProjectPapers", () => {
     test("When the papers of a project are loaded, then they are requested by project ID and returned", async () => {
-        const projectPapers = [createProjectPaper({ id: "1" }), createProjectPaper({ id: "2" })];
+        const projectPapers = [
+            createProjectPaper({ localId: "1" }),
+            createProjectPaper({ localId: "2" }),
+        ];
         const getPapersCall = mockClientCall("getAllProjectPapersForProject", { projectPapers });
 
         await expect(listProjectPapers(PROJECT_ID)).resolves.toEqual(projectPapers);
@@ -31,7 +34,7 @@ describe("listProjectPapers", () => {
 
 describe("getProjectPaperByLocalId", () => {
     test("When a project paper is loaded by its local ID, then the project and the local ID are sent", async () => {
-        const projectPaper = createProjectPaper({ id: "pp-1", localId: "7" });
+        const projectPaper = createProjectPaper({ localId: "7" });
         const getProjectPaperCall = mockClientCall("getProjectPaperByRelativeId", projectPaper);
 
         await expect(getProjectPaperByLocalId(PROJECT_ID, "7")).resolves.toEqual(projectPaper);
@@ -48,23 +51,28 @@ describe.each([
     ["getNextPaperToReview", "getNextPaperToReview", getNextPaperToReview],
 ] as const)("%s", (_, method, navigate) => {
     test("When a neighboring paper is loaded, then the current project paper ID is sent", async () => {
-        const neighbor = createProjectPaper({ id: "pp-2" });
+        const neighbor = createProjectPaper({ localId: "pp-2" });
         const navigationCall = mockClientCall(method, neighbor);
 
-        await expect(navigate("pp-1")).resolves.toEqual(neighbor);
-        expect(navigationCall).toHaveBeenCalledExactlyOnceWith({ id: "pp-1" });
+        await expect(navigate(PROJECT_ID, "pp-1")).resolves.toEqual(neighbor);
+        expect(navigationCall).toHaveBeenCalledExactlyOnceWith({
+            projectId: PROJECT_ID,
+            paperId: "pp-1",
+        });
     });
 
     test("When there is no neighboring paper, then it rejects with a failed-precondition error", async () => {
         mockFailedClientCall(method, "no paper left", "FAILED_PRECONDITION");
 
-        await expect(navigate("pp-1")).rejects.toMatchObject({ kind: "failed-precondition" });
+        await expect(navigate(PROJECT_ID, "pp-1")).rejects.toMatchObject({
+            kind: "failed-precondition",
+        });
     });
 });
 
 describe("addPaperToProject", () => {
     test("When a paper is added to a project, then the project, the paper and the stage are sent", async () => {
-        const projectPaper = createProjectPaper({ id: "pp-1", stage: 2n });
+        const projectPaper = createProjectPaper({ stage: 2n });
         const addPaperCall = mockClientCall("addPaperToProject", projectPaper);
 
         await expect(addPaperToProject(PROJECT_ID, "paper-1", 2n)).resolves.toEqual(projectPaper);
@@ -78,7 +86,10 @@ describe("addPaperToProject", () => {
 
 describe("getPapersToReview", () => {
     test("When the papers to review are loaded, then they are requested by project ID and returned", async () => {
-        const projectPapers = [createProjectPaper({ id: "1" }), createProjectPaper({ id: "2" })];
+        const projectPapers = [
+            createProjectPaper({ localId: "1" }),
+            createProjectPaper({ localId: "2" }),
+        ];
         const getPapersCall = mockClientCall("getPapersToReviewForProject", { projectPapers });
 
         await expect(getPapersToReview(PROJECT_ID)).resolves.toEqual(projectPapers);

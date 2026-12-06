@@ -7,7 +7,7 @@ import { mockApi, mockFailedApi } from "#tests/setupTest.js";
 import { getNextPaper, getNextPaperToReview, getPreviousPaper } from "#lib/api/project-paper.js";
 import { reviewMode } from "#lib/global-state/review-mode-state.svelte.js";
 import { projectPaperLoading } from "#lib/global-state/project-paper-loading-state.svelte.js";
-import { createProject, createProjectPaper } from "#tests/model-builder.js";
+import { createPaper, createProject, createProjectPaper } from "#tests/model-builder.js";
 import { goto } from "$app/navigation";
 import { toast } from "svelte-sonner";
 import type { Project_Paper } from "@se-uulm/snowballr-grpc-client/project";
@@ -16,6 +16,8 @@ vi.mock("svelte-sonner", () => ({
     toast: { success: vi.fn(), error: vi.fn(), info: vi.fn() },
 }));
 
+const project = createProject({ id: "project-1" });
+
 describe("PaperNavigationButton", () => {
     test("When button has direction 'left', then aria-label and tooltip is 'Previous Paper'", async () => {
         mockApi(getPreviousPaper, createProjectPaper());
@@ -23,6 +25,7 @@ describe("PaperNavigationButton", () => {
             target: document.body,
             props: {
                 direction: "left",
+                loadingProject: Promise.resolve(project),
                 loadingProjectPaper: Promise.resolve(ProjectPapers.demoProjectPaper1),
             },
         });
@@ -46,6 +49,7 @@ describe("PaperNavigationButton", () => {
             target: document.body,
             props: {
                 direction: "left",
+                loadingProject: Promise.resolve(project),
                 loadingProjectPaper: Promise.resolve(ProjectPapers.demoProjectPaper1),
             },
         });
@@ -57,7 +61,10 @@ describe("PaperNavigationButton", () => {
         await waitFor(() => {
             expect(mockCallPreviousPaper).toHaveBeenCalledTimes(1);
         });
-        expect(mockCallPreviousPaper).toHaveBeenCalledWith(ProjectPapers.demoProjectPaper1.id);
+        expect(mockCallPreviousPaper).toHaveBeenCalledWith(
+            project.id,
+            ProjectPapers.demoProjectPaper1.paper!.id,
+        );
     });
 
     test("When button has direction 'right', then aria-label and tooltip is 'Next Paper'", async () => {
@@ -66,6 +73,7 @@ describe("PaperNavigationButton", () => {
             target: document.body,
             props: {
                 direction: "right",
+                loadingProject: Promise.resolve(project),
                 loadingProjectPaper: Promise.resolve(ProjectPapers.demoProjectPaper1),
             },
         });
@@ -89,6 +97,7 @@ describe("PaperNavigationButton", () => {
             target: document.body,
             props: {
                 direction: "right",
+                loadingProject: Promise.resolve(project),
                 loadingProjectPaper: Promise.resolve(ProjectPapers.demoProjectPaper1),
             },
         });
@@ -100,7 +109,10 @@ describe("PaperNavigationButton", () => {
         await waitFor(() => {
             expect(mockCallNextPaper).toHaveBeenCalledTimes(1);
         });
-        expect(mockCallNextPaper).toHaveBeenCalledWith(ProjectPapers.demoProjectPaper1.id);
+        expect(mockCallNextPaper).toHaveBeenCalledWith(
+            project.id,
+            ProjectPapers.demoProjectPaper1.paper!.id,
+        );
     });
 
     test("When button with direction 'right' is clicked, the button should navigate to the next paper to review", async () => {
@@ -112,6 +124,7 @@ describe("PaperNavigationButton", () => {
             target: document.body,
             props: {
                 direction: "right",
+                loadingProject: Promise.resolve(project),
                 loadingProjectPaper: Promise.resolve(ProjectPapers.demoProjectPaper1),
             },
         });
@@ -119,7 +132,10 @@ describe("PaperNavigationButton", () => {
         await waitFor(() => {
             expect(mockCallNextPaperToReview).toHaveBeenCalledTimes(1);
         });
-        expect(mockCallNextPaperToReview).toHaveBeenCalledWith(ProjectPapers.demoProjectPaper1.id);
+        expect(mockCallNextPaperToReview).toHaveBeenCalledWith(
+            project.id,
+            ProjectPapers.demoProjectPaper1.paper!.id,
+        );
     });
 
     describe("When prefetching the neighboring paper", () => {
@@ -139,7 +155,7 @@ describe("PaperNavigationButton", () => {
                 target: document.body,
                 props: {
                     direction: "right",
-                    loadingProject: Promise.resolve(createProject({ id: "project-1" })),
+                    loadingProject: Promise.resolve(project),
                     loadingProjectPaper,
                 },
             });
@@ -166,7 +182,7 @@ describe("PaperNavigationButton", () => {
         test("When there is no next paper, then the button is disabled without an error", async () => {
             mockFailedApi(getNextPaper, "failed-precondition", "last paper");
 
-            renderNextButton(Promise.resolve(createProjectPaper({ id: "paper-1" })));
+            renderNextButton(Promise.resolve(createProjectPaper()));
 
             await expectButtonDoneLoadingAndDisabled();
             expect(toast.error).not.toHaveBeenCalled();
@@ -175,7 +191,7 @@ describe("PaperNavigationButton", () => {
         test("When loading the next paper fails, then an error is shown", async () => {
             mockFailedApi(getNextPaper, "unavailable");
 
-            renderNextButton(Promise.resolve(createProjectPaper({ id: "paper-1" })));
+            renderNextButton(Promise.resolve(createProjectPaper()));
 
             await expectButtonDoneLoadingAndDisabled();
             expect(toast.error).toHaveBeenCalledOnce();
@@ -186,20 +202,22 @@ describe("PaperNavigationButton", () => {
             vi.mocked(getNextPaper)
                 .mockClear()
                 .mockImplementation(
-                    (projectPaperId) =>
+                    (_projectId, paperId) =>
                         new Promise<Project_Paper>((resolve) =>
-                            resolveNextPaperOf.set(projectPaperId, resolve),
+                            resolveNextPaperOf.set(paperId, resolve),
                         ),
                 );
-            const nextOfFirst = createProjectPaper({ id: "next-of-first", localId: "11" });
-            const nextOfSecond = createProjectPaper({ id: "next-of-second", localId: "22" });
+            const nextOfFirst = createProjectPaper({ localId: "11" });
+            const nextOfSecond = createProjectPaper({ localId: "22" });
 
             const { rerender } = renderNextButton(
-                Promise.resolve(createProjectPaper({ id: "first" })),
+                Promise.resolve(createProjectPaper({ paper: createPaper({ id: "first" }) })),
             );
             await waitFor(() => expect(resolveNextPaperOf.has("first")).toBe(true));
             await rerender({
-                loadingProjectPaper: Promise.resolve(createProjectPaper({ id: "second" })),
+                loadingProjectPaper: Promise.resolve(
+                    createProjectPaper({ paper: createPaper({ id: "second" }) }),
+                ),
             });
             await waitFor(() => expect(resolveNextPaperOf.has("second")).toBe(true));
 

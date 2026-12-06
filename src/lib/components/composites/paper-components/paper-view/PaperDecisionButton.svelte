@@ -31,7 +31,7 @@
         variant: PaperDecisionButtonVariant;
         isSubmittingReview?: { value: boolean };
         userReview?: Review;
-        loadingProject?: Promise<Project>;
+        project: Project;
         loadingProjectPaper: Promise<Project_Paper | undefined>;
         paperQueue?: Project_Paper[];
         nextProjectPaper?: Project_Paper;
@@ -42,7 +42,7 @@
         isSubmittingReview = $bindable({ value: false }),
         userReview = $bindable(undefined),
         loadingProjectPaper,
-        loadingProject,
+        project,
         paperQueue = $bindable([]),
         nextProjectPaper = $bindable(undefined),
     }: PaperDecisionButtonProps = $props();
@@ -130,7 +130,8 @@
             const decision = getDecision();
             variant = "selected_" + variant;
             userReview = await createReview(
-                paper!.id,
+                project.id,
+                paper!.paper!.id,
                 decision,
                 selectedReviewCriteriaState.criteria,
             );
@@ -150,7 +151,13 @@
         // Read before navigating: the navigation button clears the bound value once the next paper loads
         const next = nextProjectPaper;
         try {
-            await navigatePaper("right", loadingProjectPaper, paperQueue, loadingProject, next);
+            await navigatePaper(
+                "right",
+                loadingProjectPaper,
+                paperQueue,
+                Promise.resolve(project),
+                next,
+            );
             if (!next) {
                 toast.info("No more papers to review.");
             }
@@ -205,9 +212,8 @@ enabled button and has a ring around it
 Usage:
 ```svelte
     <PaperDecisionButton
-        {loadingProject}
         {loadingProjectPaper}
-        projectPaperId={paper.id}
+        {project}
         variant={userReview?.decision === ReviewDecision.DECLINED
             ? "selected_declined"
             : "declined"}

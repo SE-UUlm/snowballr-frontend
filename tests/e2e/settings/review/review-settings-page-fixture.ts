@@ -50,7 +50,6 @@ export const test = base.extend<ReviewSettingsPageFixtures>({
             await expect(reviewSettingsPage.reviewModeSwitch).toBeVisible();
             await use(reviewSettingsPage);
         } finally {
-            if (paper) apiClient.removePaperFromProject({ id: paper.id });
             if (project) await apiClient.softDeleteProject({ id: project.id });
         }
     },

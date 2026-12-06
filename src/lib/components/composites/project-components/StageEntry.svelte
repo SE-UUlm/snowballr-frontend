@@ -64,7 +64,7 @@ Usage:
     <Accordion.Content>
         <div class="flex flex-col gap-4 pl-5">
             {#if filteredPapers.length > 0}
-                {#each filteredPapers as paper (paper.id)}
+                {#each filteredPapers as paper (paper.localId)}
                     <PaperListEntry
                         onClick={() => {
                             selectedPaper = paper;

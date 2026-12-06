@@ -40,7 +40,6 @@ const secondReview = createReview({
     selectedCriteriaIds: ["c1", "c2"],
 });
 const projectPaper = createProjectPaper({
-    id: "pp-1",
     localId: LOCAL_ID,
     paper: createPaper({ id: "paper-1" }),
     reviews: [firstReview, secondReview],

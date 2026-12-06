@@ -51,7 +51,6 @@ export const test = base.extend<ProjectSlrSettingsPageFixtures>({
 
             await use(projectSLRSettingsPage);
         } finally {
-            apiClient.removePaperFromProject({ id: projectSLRSettingsPage.projectPaperId });
             apiClient.softDeleteProject({ id: projectSLRSettingsPage.projectId });
         }
     },

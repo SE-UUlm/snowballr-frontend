@@ -21,7 +21,7 @@ const activeProject = createProject({ id: "active-1" });
 const archivedProject = createProject({ id: "archived-1" });
 const members = [{ user, role: MemberRole.ADMIN }];
 const information = Project_Information.create({ projectProgress: 0.5 });
-const paperToReview = createProjectPaper({ id: "paper-1" });
+const paperToReview = createProjectPaper({ localId: "1" });
 
 async function loadHomePage(signedInUser: typeof user | null = user): Promise<HomePageData> {
     const event = { depends: vi.fn(), parent: async () => ({ user: signedInUser }) };

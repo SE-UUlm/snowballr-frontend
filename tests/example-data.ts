@@ -174,7 +174,6 @@ export const Reviews = {
 };
 
 const demoProjectPaper1: Project_Paper = {
-    id: "0",
     localId: "0",
     paper: Papers.demoPaper1,
     stage: 0n,
@@ -183,7 +182,6 @@ const demoProjectPaper1: Project_Paper = {
 };
 
 const demoProjectPaper2: Project_Paper = {
-    id: "1",
     localId: "1",
     paper: Papers.demoPaper2,
     stage: 0n,
@@ -192,7 +190,6 @@ const demoProjectPaper2: Project_Paper = {
 };
 
 const demoProjectPaper3: Project_Paper = {
-    id: "2",
     localId: "2",
     paper: Papers.demoPaper3,
     stage: 0n,

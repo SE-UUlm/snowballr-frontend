@@ -72,8 +72,8 @@ Usage:
                     <!-- Skip maybe button when the maybe decision is not allowed -->
                     {#if data.decision !== ReviewDecision.MAYBE || project.settings?.reviewMaybeAllowed}
                         <PaperDecisionButton
-                            {loadingProject}
                             {loadingProjectPaper}
+                            {project}
                             variant={userReview?.decision === data.decision
                                 ? data.selectedVariant
                                 : data.variant}

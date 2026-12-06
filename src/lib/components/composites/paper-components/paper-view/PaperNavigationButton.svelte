@@ -17,7 +17,7 @@
 
     interface Props {
         direction: "left" | "right";
-        loadingProject?: Promise<Project>;
+        loadingProject: Promise<Project>;
         loadingProjectPaper: Promise<Project_Paper | undefined>;
         paperQueue?: Project_Paper[];
         nextProjectPaper?: Project_Paper;
@@ -47,23 +47,24 @@
     const tooltipText = direction === "left" ? "Previous Paper" : "Next Paper";
 
     /**
-     * Fetches the neighbouring paper of the given paper.
+     * Fetches the neighboring paper of the given paper.
      *
-     * @returns the neighbouring paper, or undefined if there is none or it could not be loaded
+     * @returns the neighboring paper, or undefined if there is none or it could not be loaded
      */
-    async function fetchNeighbour(
-        fetch: (projectPaperId: string) => Promise<Project_Paper>,
+    async function fetchNeighbor(
+        fetch: (projectId: string, paperId: string) => Promise<Project_Paper>,
+        project: Project,
         paper: Project_Paper,
     ): Promise<Project_Paper | undefined> {
         try {
-            return await fetch(paper.id);
+            return await fetch(project.id, paper.paper!.id);
         } catch (error) {
             // The backend signals that there is no such paper with a failed precondition.
             if (!isApiError(error, "failed-precondition")) {
                 toast.error(
                     `Could not load the ${direction === "right" ? "next" : "previous"} paper.`,
                 );
-                console.error("Could not load the neighbouring paper:", error);
+                console.error("Could not load the neighboring paper:", error);
             }
             return undefined;
         }
@@ -72,14 +73,16 @@
     /**
      * Loads the next or previous paper of the paper that `loadingCurrentPaper` resolves to.
      *
-     * @returns the neighbouring paper, or undefined if there is none or it could not be loaded
+     * @returns the neighboring paper, or undefined if there is none or it could not be loaded
      */
-    async function loadNeighbour(
+    async function loadNeighbor(
+        loadingProject: Promise<Project>,
         loadingCurrentPaper: Promise<Project_Paper | undefined>,
     ): Promise<Project_Paper | undefined> {
+        let project: Project;
         let paper: Project_Paper | undefined;
         try {
-            paper = await loadingCurrentPaper;
+            [project, paper] = await Promise.all([loadingProject, loadingCurrentPaper]);
         } catch (error) {
             console.error("Could not load the current paper:", error);
             return undefined;
@@ -87,15 +90,16 @@
         if (!paper) return undefined;
 
         if (direction === "right") {
-            return fetchNeighbour(
+            return fetchNeighbor(
                 reviewMode.isActivated ? getNextPaperToReview : getNextPaper,
+                project,
                 paper,
             );
         }
         if (reviewMode.isActivated) {
             return paperQueue[paperQueue.length - 1];
         }
-        return fetchNeighbour(getPreviousPaper, paper);
+        return fetchNeighbor(getPreviousPaper, project, paper);
     }
 
     // Counts the prefetches, so that a late response for an earlier paper is ignored
@@ -109,7 +113,7 @@
     $effect(() => {
         const prefetch = ++latestPrefetch;
         buttonStillLoading = true;
-        // Forget the neighbour of the earlier paper, so nothing navigates to it meanwhile
+        // Forget the neighbor of the earlier paper, so nothing navigates to it meanwhile
         if (direction === "right") {
             nextProjectPaper = undefined;
             buttonRightDisabled = true;
@@ -117,15 +121,15 @@
             previousProjectPaper = undefined;
             buttonLeftDisabled = true;
         }
-        loadNeighbour(loadingProjectPaper).then((neighbour) => {
+        loadNeighbor(loadingProject, loadingProjectPaper).then((neighbor) => {
             if (prefetch !== latestPrefetch) return;
 
             if (direction === "right") {
-                nextProjectPaper = neighbour;
-                buttonRightDisabled = neighbour === undefined;
+                nextProjectPaper = neighbor;
+                buttonRightDisabled = neighbor === undefined;
             } else {
-                previousProjectPaper = neighbour;
-                buttonLeftDisabled = neighbour === undefined;
+                previousProjectPaper = neighbor;
+                buttonLeftDisabled = neighbor === undefined;
             }
             buttonStillLoading = false;
         });

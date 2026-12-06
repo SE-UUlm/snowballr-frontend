@@ -23,7 +23,7 @@ export class ProjectPapersPageModel {
     readonly projectPaperNames: string[];
 
     projectId: string;
-    projectPaperIds: string[];
+    localProjectPaperIds: string[];
 
     constructor(page: Page) {
         this.page = page;
@@ -52,7 +52,7 @@ export class ProjectPapersPageModel {
         this.projectPaperNames = [];
 
         this.projectId = "";
-        this.projectPaperIds = [];
+        this.localProjectPaperIds = [];
     }
 
     /** Helper to get stage trigger locator */

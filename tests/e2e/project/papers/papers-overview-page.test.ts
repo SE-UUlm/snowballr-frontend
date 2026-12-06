@@ -141,7 +141,6 @@ test.describe("Papers Overview Tests", () => {
             stage: 0n,
             paperId: newPaper.id,
         }).response;
-        const newProjectPaperId = newProjectPaper.id;
 
         await page.reload();
 
@@ -152,9 +151,6 @@ test.describe("Papers Overview Tests", () => {
         await projectPapersPage.expectStageCounts(1, `(0 / ${NUM_PAPERS_PER_STAGE} papers)`);
         await expect(projectPapersPage.getPaperByTitle(title)).toBeVisible();
         await expect(projectPapersPage.getNoSearchResultsText().first()).toBeVisible();
-
-        // remove the new paper from the project
-        await apiClient.removePaperFromProject({ id: newProjectPaperId });
     });
 
     test("When the user searches for a specific paper title (unique sequence), then only matching papers are shown in open stages.", async ({

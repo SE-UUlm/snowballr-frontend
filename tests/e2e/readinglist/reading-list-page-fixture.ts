@@ -91,7 +91,6 @@ export const test = base.extend<ReadingListPageFixtures>({
             for (const paper of readingList.papers) {
                 await apiClient.removePaperFromReadingList({ id: paper.id });
             }
-            if (extraPaper) apiClient.removePaperFromProject({ id: readingListPage.extraPaperId });
             await apiClient.softDeleteProject({ id: readingListPage.projectId });
         }
     },

@@ -58,11 +58,6 @@ export const test = base.extend<PaperViewPageFixtures>({
             await expect(paperViewPage.getReferencesListEntry(0)).toBeVisible({ timeout: 20_000 });
             await use(paperViewPage);
         } finally {
-            if (papers) {
-                papers.forEach((paper) => {
-                    apiClient.removePaperFromProject({ id: paper.id });
-                });
-            }
             if (project) await apiClient.softDeleteProject({ id: project.id });
         }
     },

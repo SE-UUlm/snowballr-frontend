@@ -2,6 +2,7 @@
     import { setReviewerLookupContext } from "#lib/custom-context/reviewer-lookup-context.js";
     import SimpleNavigationBar from "#lib/components/composites/navigation-bar/SimpleNavigationBar.svelte";
     import NamedList from "#lib/components/composites/list/NamedList.svelte";
+    import { getDisplayPaperId } from "#lib/utils/common-helper.js";
     import ProjectListEntry from "#lib/components/composites/project-components/ProjectListEntry.svelte";
     import ProjectListEntrySkeleton from "#lib/components/composites/project-components/ProjectListEntrySkeleton.svelte";
     import PaperListEntrySkeleton from "#lib/components/composites/paper-components/PaperListEntrySkeleton.svelte";
@@ -30,7 +31,7 @@
                 .catch(() => ({}))}
             groupSelector={(review) => review.projectId!}
             items={openReviews}
-            keySelector={(review) => review.paper.id}
+            keySelector={(review) => `${review.projectId}/${getDisplayPaperId(review.paper)}`}
             listName="Open Reviews"
             numberOfSkeletons={10}
             showNumberOfListItems={true}
