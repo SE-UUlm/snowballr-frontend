@@ -14,8 +14,12 @@
 
     const { paper, action, testId, buttonTestId, onClick }: Props = $props();
 
-    const authorString = $derived(
-        paper.authors.map((it) => `${it.firstName} ${it.lastName}`).join(", "),
+    const authorString = $derived.by(() => {
+        const authors = paper.authors.map((it) => `${it.firstName} ${it.lastName}`).join(", ");
+        return authors === "" ? "Unknown Authors" : authors;
+    });
+    const yearAndPublication = $derived(
+        `${paper.year}${paper.publicationName ? ` - ${paper.publicationName}` : ""}`,
     );
 </script>
 
@@ -35,17 +39,18 @@ Usage:
 ```
 -->
 <div
-    class="border-muted hover:bg-muted/50 flex flex-row items-center gap-2 rounded-md border p-2"
+    class="border-muted hover:bg-muted/50 flex flex-row items-center justify-between gap-2 rounded-md border p-2"
     data-testid={testId}
 >
-    <div class="flex-1">
-        <div class="text-sm font-semibold">{paper.title}</div>
-        <div class="text-muted-foreground text-xs">
-            {authorString === "" ? "Unknown Authors" : authorString}
-        </div>
-        <div class="text-muted-foreground text-xs">
-            {paper.year}{paper.publicationName ? ` - ${paper.publicationName}` : ""}
-        </div>
+    <div class="flex w-full flex-col truncate">
+        <span class="truncate text-sm font-semibold" title={paper.title}>{paper.title}</span>
+
+        <span class="text-muted-foreground truncate text-xs" title={authorString}>
+            {authorString}
+        </span>
+        <span class="text-muted-foreground truncate text-xs" title={yearAndPublication}>
+            {yearAndPublication}
+        </span>
     </div>
     <Button data-testid={buttonTestId} onclick={onClick} size="icon" variant="outline">
         {#if action === "add"}
