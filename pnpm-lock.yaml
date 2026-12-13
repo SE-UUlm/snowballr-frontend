@@ -223,8 +223,8 @@ importers:
         specifier: ^2.11.1
         version: 2.11.1
       '@se-uulm/snowballr-grpc-client':
-        specifier: 0.2.1-beta.ade9027
-        version: 0.2.1-beta.ade9027(@protobuf-ts/runtime-rpc@2.11.1)(@protobuf-ts/runtime@2.11.1)
+        specifier: 0.3.0
+        version: 0.3.0(@protobuf-ts/runtime-rpc@2.11.1)(@protobuf-ts/runtime@2.11.1)
       '@svelte-put/shortcut':
         specifier: ^4.2.0
         version: 4.2.0(svelte@5.57.3(@typescript-eslint/types@8.74.0))
@@ -687,8 +687,8 @@ packages:
   '@rolldown/pluginutils@1.0.1':
     resolution: {integrity: sha512-2j9bGt5Jh8hj+vPtgzPtl72j0yRxHAyumoo6TNfAjsLB04UtpSvPbPcDcBMxz7n+9CYB0c1GxQFxYRg2jimqGw==}
 
-  '@se-uulm/snowballr-grpc-client@0.2.1-beta.ade9027':
-    resolution: {integrity: sha512-smwqCDoMiN15SHl6v3Av2CUtB9qVf9in1WXy8T27ay0Aqv/c13lBZazxRlvgiTPqMHTIFn0VZXUPOCxYWZuqNA==}
+  '@se-uulm/snowballr-grpc-client@0.3.0':
+    resolution: {integrity: sha512-/jc5LIEtlFYYiHtNUUCM6OSXK82rRWVG8hvEsZ39WzIjTs60JRZ2jx6M1UzX3d1zQzLBA9/mwOOvsO2F5/6nRQ==}
     peerDependencies:
       '@protobuf-ts/runtime': ^2.11.1
       '@protobuf-ts/runtime-rpc': ^2.11.1
@@ -2981,7 +2981,7 @@ snapshots:
 
   '@rolldown/pluginutils@1.0.1': {}
 
-  '@se-uulm/snowballr-grpc-client@0.2.1-beta.ade9027(@protobuf-ts/runtime-rpc@2.11.1)(@protobuf-ts/runtime@2.11.1)':
+  '@se-uulm/snowballr-grpc-client@0.3.0(@protobuf-ts/runtime-rpc@2.11.1)(@protobuf-ts/runtime@2.11.1)':
     dependencies:
       '@protobuf-ts/runtime': 2.11.1
       '@protobuf-ts/runtime-rpc': 2.11.1
