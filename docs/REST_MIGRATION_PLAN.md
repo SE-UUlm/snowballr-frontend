@@ -73,14 +73,19 @@ Tracked by [SE-UUlm/snowballr#69](https://github.com/SE-UUlm/snowballr/issues/69
 - [ ] Check that the fetcher orchestrator and scheduler hold no state that a truncate leaves stale
 - [ ] TypeScript gRPC-Web → gRPC translator in `page.route`, including cookie and `set-cookie` ↔ metadata
 - [ ] Seed test data with the generated REST client
-- [ ] Bump `@se-uulm/snowballr-grpc-client` to the version built from the pinned backend's commit. Adapt
-      `project-paper.ts` and `review.ts` to `ProjectPaperRequest` (project ID + paper ID) and drop uses of
-      `Project.Paper.id`. Replace the e2e cleanup through the removed `RemovePaperFromProject` with truncation and
-      fresh users
-- [ ] Visual seed: set the decision matrix to one reviewer (`ACCEPTED` ← 1 × accepted, `DECLINED` ← 1 × declined) and
-      let `createReview` set the paper decisions instead of the removed `UpdateProjectPaper`. Check the baselines for
-      the project turning `ACTIVE_LOCKED` after the first review, and that no fetchers are configured, so accepting a
-      paper starts no snowballing
+- [x] Adapt `project-paper.ts` and `review.ts` to `ProjectPaperRequest` (project ID + paper ID) and drop uses of
+      `Project.Paper.id`; remove the e2e cleanup through the removed `RemovePaperFromProject`
+      ([#834](https://github.com/SE-UUlm/snowballr-frontend/issues/834))
+- [x] Bump `@se-uulm/snowballr-grpc-client` to `0.3.0` ([#841](https://github.com/SE-UUlm/snowballr-frontend/issues/841))
+- [ ] Bump `@se-uulm/snowballr-grpc-client` to the version built from the pinned backend's commit
+- [x] Visual seed: set the decision matrix to one reviewer (`ACCEPTED` ← 1 × accepted, `DECLINED` ← 1 × declined) and
+      let `createReview` set the paper decisions instead of the removed `UpdateProjectPaper`
+      ([#834](https://github.com/SE-UUlm/snowballr-frontend/issues/834))
+- [ ] Check the visual baselines for the project turning `ACTIVE_LOCKED` after the first review, and that no fetchers
+      are configured, so accepting a paper starts no snowballing
+- [ ] `AddPaperToProject` is idempotent since grpc client `0.3.0`; only the mock backend still returns
+      `ALREADY_EXISTS`. Remove the `already-exists` branch after `addPaperToProject` in `addPaperCandidates`
+      (`src/lib/model/paper-candidate.ts`), its unit test and the note in the `addPaperToProject` doc comment
 - [ ] Update wiki/Testing.md
 - [ ] Archive `snowballr-mock-backend` once nothing else depends on it
 
