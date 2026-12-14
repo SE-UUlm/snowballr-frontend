@@ -1,7 +1,8 @@
 import { expect } from "@playwright/test";
 import { test } from "#tests/e2e/settings/projectsetup/default-fetchers-project-creation-fixture.js";
 
-const fetcherName = "Semantic Scholar";
+// One of the dummy fetchers of the backend, with an optional option and a required one with a default.
+const fetcherName = "Dummy Fetcher 1";
 
 test.describe("Default Fetcher Settings applied to new projects", () => {
     test("When the user adds a default fetcher and then creates a project, then the fetcher is automatically used by the new project", async ({

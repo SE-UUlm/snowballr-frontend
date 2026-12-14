@@ -354,7 +354,10 @@ test.describe("Create Paper Tests", () => {
                 query,
             );
 
-            await expect(page).toHaveURL(`/project/${projectPaperViewPage.projectId}/papers`);
+            // The papers page adds its sort order to the query, so only the path is compared.
+            await expect(page).toHaveURL(
+                (url) => url.pathname === `/project/${projectPaperViewPage.projectId}/papers`,
+            );
             await expect(projectPapersPage.getStageTrigger(0)).toBeVisible();
             await expect(projectPaperViewPage.savePaperChangesButton).toBeHidden();
         });

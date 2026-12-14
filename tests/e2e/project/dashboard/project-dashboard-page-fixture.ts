@@ -1,5 +1,5 @@
 import { test as base } from "#tests/e2e/utils/fixtures/isolated-fixture.js";
-import { createPaper } from "#tests/model-builder.js";
+import { createUniquePaper } from "#tests/e2e/utils/helper/papers.js";
 import { expect } from "@playwright/test";
 import { ProjectDashboardPageModel } from "#tests/e2e/project/dashboard/project-dashboard-page-model.js";
 import type { Project } from "@se-uulm/snowballr-grpc-client/project";
@@ -34,7 +34,7 @@ export const test = base.extend<ProjectDashboardPageFixtures>({
             }).response;
 
             paper = await apiClient.createPaper(
-                createPaper({ title: projectDashboardPage.paperName }),
+                createUniquePaper({ title: projectDashboardPage.paperName }),
             ).response;
 
             await apiClient.addPaperToProject({

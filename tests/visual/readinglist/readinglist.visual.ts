@@ -8,8 +8,9 @@ test.describe("Reading list", () => {
     test("When the reading list is opened, then it matches the baseline", async ({
         page,
         apiClient,
+        backend,
     }) => {
-        await seedVisualData(apiClient);
+        await seedVisualData(apiClient, backend);
         const readingListPage = new ReadingListPageModel(page);
         await gotoAndSettle(
             page,

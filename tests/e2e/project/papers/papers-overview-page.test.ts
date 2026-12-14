@@ -1,6 +1,7 @@
 import { expect } from "@playwright/test";
 import { test } from "#tests/e2e/project/papers/project-papers-page-fixtures.js";
-import { createAuthor, createPaper } from "#tests/model-builder.js";
+import { createAuthor } from "#tests/model-builder.js";
+import { createUniquePaper } from "#tests/e2e/utils/helper/papers.js";
 import {
     getUniqueSequence,
     NUM_PAPERS_PER_STAGE,
@@ -134,8 +135,9 @@ test.describe("Papers Overview Tests", () => {
             firstName: "New",
             lastName: "Author",
         });
-        const newPaper = await apiClient.createPaper(createPaper({ title, authors: [author] }))
-            .response;
+        const newPaper = await apiClient.createPaper(
+            createUniquePaper({ title, authors: [author] }),
+        ).response;
         const newProjectPaper = await apiClient.addPaperToProject({
             projectId: projectPapersPage.projectId,
             stage: 0n,

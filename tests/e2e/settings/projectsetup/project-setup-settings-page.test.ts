@@ -3,7 +3,8 @@ import { reloadWait } from "#tests/e2e/utils/helper/helper.js";
 import { test } from "#tests/e2e/settings/projectsetup/project-setup-settings-page-fixture.js";
 import { SettingsSidebarModel } from "#tests/e2e/settings/settings-sidebar-model.js";
 
-const fetcherName = "Semantic Scholar";
+// One of the dummy fetchers of the backend, with an optional option and a required one with a default.
+const fetcherName = "Dummy Fetcher 1";
 
 test.describe("Default Fetcher Settings", () => {
     test("When navigating to the project setup settings, then the page is displayed", async ({

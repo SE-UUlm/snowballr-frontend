@@ -1,6 +1,7 @@
 import { expect } from "@playwright/test";
 import { reloadWait } from "#tests/e2e/utils/helper/helper.js";
 import { test } from "#tests/e2e/project/settings/slr/project-slr-settings-page-fixture.js";
+import type { ProjectSLRSettingsPageModel } from "#tests/e2e/project/settings/slr/project-slr-settings-page-model.js";
 
 test.describe("SLR Settings Navigation", () => {
     test("When navigating to the project slr settings, then the page is displayed", async ({
@@ -66,6 +67,14 @@ test.describe("SLR Settings Tests - Maybe as Decision", () => {
     test.fixme("When the current user is not a project admin, then the user gets redirected to the general settings tab", async () => {});
 });
 
+/**
+ * Returns the similarity threshold one step below the current one. The tests change it by one step
+ * only, because the slider is disabled while a step is saved, so further steps would get lost.
+ */
+async function oneStepBelowSimilarityThreshold(page: ProjectSLRSettingsPageModel) {
+    return Math.round(((await page.getSimilarityThreshold()) - 0.05) * 100) / 100;
+}
+
 test.describe("SLR Settings Tests - Similarity Threshold", () => {
     test("When the similarity threshold slider is changed, then the new value is saved", async ({
         page,
@@ -73,8 +82,9 @@ test.describe("SLR Settings Tests - Similarity Threshold", () => {
     }) => {
         await expect(projectSLRSettingsPage.similarityThresholdSlider).toBeEnabled();
 
-        // We only change the value by one step, because we can only do one step at a time
-        await projectSLRSettingsPage.setSimilarityThreshold(0.55);
+        await projectSLRSettingsPage.setSimilarityThreshold(
+            await oneStepBelowSimilarityThreshold(projectSLRSettingsPage),
+        );
 
         await expect(page.getByText("Successfully updated the project settings.")).toBeVisible();
     });
@@ -83,11 +93,11 @@ test.describe("SLR Settings Tests - Similarity Threshold", () => {
         page,
         projectSLRSettingsPage,
     }) => {
-        // We only change the value by one step, because we can only do one step at a time
-        await projectSLRSettingsPage.setSimilarityThreshold(0.55);
+        const threshold = await oneStepBelowSimilarityThreshold(projectSLRSettingsPage);
+        await projectSLRSettingsPage.setSimilarityThreshold(threshold);
         await reloadWait(page, projectSLRSettingsPage.heading);
 
-        expect(await projectSLRSettingsPage.getSimilarityThreshold()).toBe(0.55);
+        expect(await projectSLRSettingsPage.getSimilarityThreshold()).toBe(threshold);
     });
 });
 

@@ -5,7 +5,7 @@ import { ReviewSettingsPageModel } from "#tests/e2e/settings/review/review-setti
 import { ProjectPaperViewPageModel } from "#tests/e2e/project/paper/project-paper-view-page-model.js";
 import type { Project } from "@se-uulm/snowballr-grpc-client/project";
 import type { Paper } from "@se-uulm/snowballr-grpc-client/paper";
-import { createPaper } from "#tests/model-builder.js";
+import { createUniquePaper } from "#tests/e2e/utils/helper/papers.js";
 import { HomePageModel } from "#tests/e2e/homepage/home-page-model.js";
 import { SettingsSidebarModel } from "#tests/e2e/settings/settings-sidebar-model.js";
 
@@ -37,7 +37,7 @@ export const test = base.extend<ReviewSettingsPageFixtures>({
             }).response;
 
             paper = await apiClient.createPaper(
-                createPaper({ title: reviewSettingsPage.paperName }),
+                createUniquePaper({ title: reviewSettingsPage.paperName }),
             ).response;
 
             await apiClient.addPaperToProject({

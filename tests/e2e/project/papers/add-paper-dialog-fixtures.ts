@@ -6,16 +6,16 @@ import {
     type Project_Settings,
 } from "@se-uulm/snowballr-grpc-client/project";
 import type { Paper } from "@se-uulm/snowballr-grpc-client/paper";
-import { createPaper } from "#tests/model-builder.js";
+import { createUniquePaper } from "#tests/e2e/utils/helper/papers.js";
 import { AddPaperDialogModel } from "#tests/e2e/project/papers/add-paper-dialog-model.js";
 
 /**
  * Search query used by the add paper dialog tests.
  *
- * It appears in none of the mock backend's example papers, so the only local candidates are the
- * ones created below and the fetcher results are fully determined by the query.
+ * The only local candidates are the ones created below, and the backend's dummy fetchers find the
+ * papers of `FETCHER_ONLY_PAPER_TITLES` (dialog model) for it.
  */
-export const SEARCH_QUERY = "Snowballology";
+export const SEARCH_QUERY = "Reality";
 
 /** Titles of the papers that are put into the local database but not into the project. */
 export const LOCAL_CANDIDATE_TITLES = [
@@ -31,8 +31,8 @@ type AddPaperDialogFixtures = {
 /**
  * Provides a project whose stage 0 is open and ready for the "Search & Add" dialog.
  *
- * The project has exactly one fetcher configured, so the dialog offers the fetcher source, and the
- * mock backend generates one set of fetcher-only papers rather than one per available fetcher. A
+ * The project has exactly one fetcher configured, so the dialog offers the fetcher source, and each
+ * fetcher-only paper is found once rather than once per dummy fetcher of the backend. A
  * couple of papers matching {@link SEARCH_QUERY} exist in the local database but are deliberately
  * *not* part of the project, which is what makes them local candidates.
  */
@@ -44,10 +44,14 @@ export const test = base.extend<AddPaperDialogFixtures>({
                 .response;
             projectId = project.id;
 
-            // Exactly one fetcher is configured, so the backend generates one set of fetcher-only
-            // papers rather than one per available fetcher. Which one it is does not matter, so it
-            // is taken from the backend instead of being hard-coded.
-            const { fetchers } = await apiClient.getAvailableFetchers({}).response;
+            // Exactly one fetcher is configured, so each fetcher-only paper is found once rather
+            // than once per dummy fetcher. The dummy fetchers find the same papers, so which one it
+            // is does not matter, as long as it needs no options.
+            const { fetchers: availableFetchers } = await apiClient.getAvailableFetchers({})
+                .response;
+            const fetchers = availableFetchers.filter((fetcher) =>
+                Object.values(fetcher.optionsSchema).every((option) => !option.required),
+            );
             expect(fetchers.length).toBeGreaterThan(0);
 
             const settings: Project_Settings = {
@@ -63,11 +67,13 @@ export const test = base.extend<AddPaperDialogFixtures>({
                 mask: { paths: ["project.settings.fetchers"] },
             }).response;
 
-            const localCandidates: Paper[] = await Promise.all(
-                LOCAL_CANDIDATE_TITLES.map(
-                    (title) => apiClient.createPaper(createPaper({ title })).response,
-                ),
-            );
+            // One call after another: the backend fails concurrent changes of the same data.
+            const localCandidates: Paper[] = [];
+            for (const title of LOCAL_CANDIDATE_TITLES) {
+                localCandidates.push(
+                    await apiClient.createPaper(createUniquePaper({ title })).response,
+                );
+            }
             expect(localCandidates).toHaveLength(LOCAL_CANDIDATE_TITLES.length);
 
             await page.goto(`project/${projectId}/papers`);
