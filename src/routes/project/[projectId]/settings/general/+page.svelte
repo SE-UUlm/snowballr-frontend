@@ -1,7 +1,42 @@
 <script lang="ts">
-    import type { PageData } from "./$types";
+    import ProjectSettingsLayout from "#lib/components/composites/settings/project-settings/ProjectSettingsLayout.svelte";
+    import ProjectNameSettings from "#lib/components/composites/settings/project-settings/general/ProjectNameSettings.svelte";
+    import {
+        isCurrentUserLastAdmin,
+        isCurrentUserProjectAdmin,
+    } from "#lib/utils/project-member-settings-helper.js";
+    import ArchiveProjectSettings from "#lib/components/composites/settings/project-settings/general/ArchiveProjectSettings.svelte";
+    import ExportProjectSettings from "#lib/components/composites/settings/project-settings/general/ExportProjectSettings.svelte";
+    import DangerZoneSettings from "#lib/components/composites/settings/project-settings/general/DangerZoneSettings.svelte";
 
-    export let data: PageData;
+    let { data } = $props();
+    const { projectId, loadingProject, loadingMembers } = $derived(data);
+
+    const isCurrentUserAdmin = $derived(isCurrentUserProjectAdmin(loadingMembers));
+    const isCurrentUserLastAdminOfProject = $derived(isCurrentUserLastAdmin(loadingMembers));
 </script>
 
-<h4>Project {data.projectId} Settings - General</h4>
+<svelte:head>
+    {#await loadingProject}
+        <title>Loading Project...</title>
+    {:then project}
+        <title>General | Settings | {project.name}</title>
+    {:catch}
+        <title>General | Settings</title>
+    {/await}
+</svelte:head>
+
+<ProjectSettingsLayout
+    isCurrentUserAdmin={isCurrentUserAdmin.value ?? false}
+    {projectId}
+    selectedTab="general"
+>
+    <ProjectNameSettings {loadingProject} {projectId} />
+    <ArchiveProjectSettings {projectId} />
+    <ExportProjectSettings {projectId} />
+    <DangerZoneSettings
+        isLastAdmin={isCurrentUserLastAdminOfProject.value ?? false}
+        {loadingProject}
+        {projectId}
+    />
+</ProjectSettingsLayout>

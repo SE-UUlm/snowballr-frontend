@@ -1,7 +1,10 @@
 <script lang="ts">
-    let { children, data } = $props();
+    import ProjectNavigationBar from "#lib/components/composites/navigation-bar/ProjectNavigationBar.svelte";
+
+    const { children, data } = $props();
+    const { projectId, loadingProject } = $derived(data);
 </script>
 
-<h3>Project {data.projectId} Settings Layout</h3>
+<ProjectNavigationBar defaultTabValue="settings" {loadingProject} {projectId} />
 
 {@render children()}

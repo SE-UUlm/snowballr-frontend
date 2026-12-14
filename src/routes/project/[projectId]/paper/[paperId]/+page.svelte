@@ -1,7 +1,34 @@
 <script lang="ts">
-    import type { PageData } from "./$types";
+    import ProjectPaperView from "#lib/components/composites/paper-components/paper-view/ProjectPaperView.svelte";
 
-    export let data: PageData;
+    const { data } = $props();
+    const {
+        projectId,
+        loadingProject,
+        loadingProjectPaper,
+        backwardReferencedPapers,
+        forwardReferencedPapers,
+        reviewers,
+        criteriaWithReviews,
+    } = $derived(data);
 </script>
 
-<h3>Project {data.projectId} Paper {data.paperId} View</h3>
+<svelte:head>
+    {#await Promise.all([loadingProject, loadingProjectPaper])}
+        <title>Loading paper and project...</title>
+    {:then [project, { paper }]}
+        <title>{paper!.title} | {project.name}</title>
+    {:catch}
+        <title>Failed loading data</title>
+    {/await}
+</svelte:head>
+
+<ProjectPaperView
+    {backwardReferencedPapers}
+    {criteriaWithReviews}
+    {forwardReferencedPapers}
+    loadingPaper={loadingProjectPaper}
+    {loadingProject}
+    {projectId}
+    {reviewers}
+/>

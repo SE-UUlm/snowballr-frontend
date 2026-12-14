@@ -9,62 +9,162 @@ on:
     workflow_dispatch:
 
 env:
-    node_version: ${{ vars.NODE_VERSION }}
+    PUBLIC_API_BASE_URL: ${{ vars.PUBLIC_API_BASE_URL }}
 
 jobs:
     linting:
-        name: Linting with Prettier and ESLint
+        name: Linting
         runs-on: ubuntu-latest
         steps:
-            - name: Checkout code
-              uses: actions/checkout@v4
+            - name: Checkout repository
+              uses: actions/checkout@v7
 
-            - name: Setup Node.js
-              uses: actions/setup-node@v4
-              with:
-                  node-version: ${{ env.node_version }}
+            - name: Setup
+              uses: ./.github/workflows/setup/
 
-            - name: Install dependencies
-              run: npm install
+            - name: Run License Check
+              run: pnpm run license-check
 
-            - name: Run Prettier & ESLint
-              run: npm run lint
+            - name: Linting
+              run: pnpm run lint
 
     unit-test:
         name: Unit Testing with Vitest
         runs-on: ubuntu-latest
         steps:
-            - name: Checkout code
-              uses: actions/checkout@v4
+            - name: Checkout repository
+              uses: actions/checkout@v7
 
-            - name: Setup Node.js
-              uses: actions/setup-node@v4
+            - name: Setup
+              uses: ./.github/workflows/setup/
+
+            - name: Run unit tests
+              run: pnpm run test:unit
+
+            - name: Upload coverage report
+              uses: actions/upload-artifact@v7
+              if: ${{ !cancelled() }}
               with:
-                  node-version: ${{ env.node_version }}
+                  name: unit-code-coverage-report
+                  path: coverage/
+                  retention-days: 1
+                  if-no-files-found: error
 
-            - name: Install dependencies
-              run: npm install
-
-            - name: Run Vitest
-              run: npm run test:unit
-
-    e2e-test:
-        name: End-to-End Testing with Playwright
+    integration-test:
+        name: Integration Testing with Vitest
         runs-on: ubuntu-latest
         steps:
-            - name: Checkout code
-              uses: actions/checkout@v4
+            - name: Checkout repository
+              uses: actions/checkout@v7
 
-            - name: Setup Node.js
-              uses: actions/setup-node@v4
+            - name: Setup
+              uses: ./.github/workflows/setup/
+
+            - name: Run integration tests
+              run: pnpm run test:integration
+
+            - name: Upload coverage report
+              uses: actions/upload-artifact@v7
+              if: ${{ !cancelled() }}
               with:
-                  node-version: ${{ env.node_version }}
+                  name: integration-code-coverage-report
+                  path: coverage/
+                  retention-days: 1
+                  if-no-files-found: error
 
-            - name: Install dependencies
-              run: npm install
+    coverage-report:
+        name: Code Coverage Report
+        # Pinned to Ubuntu 24.04, as it ships lcov 2.0. Ubuntu 26.04 (the current `ubuntu-latest`) ships lcov 2.4,
+        # which rejects our Vitest coverage reports as inconsistent: function names may refer to several lines of
+        # the same file (e.g. two `description` snippets, or anonymous function indices that differ between the unit
+        # and the integration report). See https://github.com/SE-UUlm/snowballr-frontend/issues/743
+        runs-on: ubuntu-24.04
+        needs: [unit-test, integration-test]
+        permissions:
+            pull-requests: write
+            contents: read
+        steps:
+            - name: Checkout repository
+              uses: actions/checkout@v7
 
-            - name: Install Playwright
-              run: npx playwright install --with-deps
+            - name: Setup
+              uses: ./.github/workflows/setup/
 
-            - name: Run Playwright
-              run: npm run test:e2e
+            - name: Download unit test coverage report
+              uses: actions/download-artifact@v8
+              with:
+                  name: unit-code-coverage-report
+                  path: coverage/unit
+
+            - name: Download integration test coverage report
+              uses: actions/download-artifact@v8
+              with:
+                  name: integration-code-coverage-report
+                  path: coverage/integration
+
+            # Now there are two coverage reports in the coverage folder
+            # coverage
+            # ├── integration
+            # │   └── lcov.info
+            # └── unit
+            #     └── lcov.info
+
+            - name: Install LCOV
+              run: sudo apt install lcov
+
+            - name: Combine coverage reports
+              run: lcov -a coverage/unit/lcov.info -a coverage/integration/lcov.info --output-file final-lcov.info
+
+            - name: Report code coverage
+              uses: zgosalvez/github-actions-report-lcov@v7.2.3
+              with:
+                  coverage-files: final-lcov.info
+                  artifact-name: code-coverage-report
+                  github-token: ${{ secrets.GITHUB_TOKEN }}
+                  update-comment: true
+
+            - name: Upload coverage report
+              uses: actions/upload-artifact@v7
+              if: ${{ !cancelled() }}
+              with:
+                  name: final-code-coverage-report
+                  path: ${{ github.workspace }}/final-lcov.info
+                  retention-days: 1
+                  if-no-files-found: error
+
+    teamscale-upload:
+        name: Teamscale Upload
+        runs-on: ubuntu-latest
+        needs: coverage-report
+        steps:
+            - name: Checkout repository
+              uses: actions/checkout@v7
+              with:
+                  fetch-depth: 0
+
+            - name: Download coverage report
+              uses: actions/download-artifact@v8
+              with:
+                  name: final-code-coverage-report
+                  path: .
+
+            - name: Teamscale Upload
+              uses: SE-UUlm/snowballr-ci/src/teamscale-upload@v1
+              with:
+                  project: "d8724f02-e6d7-4d13-8f07-bdf631ceaf2e"
+                  access-key: ${{ secrets.TEAMSCALE_ACCESS_KEY }}
+                  format: LCOV
+                  files: ${{ github.workspace }}/final-lcov.info
+
+    check:
+        name: Svelte Check
+        runs-on: ubuntu-latest
+        steps:
+            - name: Checkout repository
+              uses: actions/checkout@v7
+
+            - name: Setup
+              uses: ./.github/workflows/setup/
+
+            - name: Run all checks
+              run: pnpm run check

@@ -1,0 +1,124 @@
+import { getDecisionStatisticsForStage, getProjectInformation } from "#lib/api/project.js";
+import { getPapersToReview } from "#lib/api/project-paper.js";
+import type { PageLoad } from "./$types";
+import {
+    PaperDecision,
+    type Project,
+    type Project_Information_DecisionStatistics,
+    type Timestamp,
+} from "#lib/api/types.js";
+import type { ProjectInformationInterface } from "#lib/components/composites/statistics/ProjectInformation.svelte";
+import type { PaperListEntryInterface } from "#lib/components/composites/paper-components/PaperListEntry.svelte";
+import type { StageProgressInterface } from "#lib/components/composites/statistics/StageProgress.svelte";
+import { comparePaperId, sumBy } from "#lib/utils/common-helper.js";
+
+/**
+ * Parses a Timestamp object into a date object.
+ *
+ * @param timestamp - The timestamp given as object of seconds and nanoseconds relative to an epoch of UTC
+ * @param errorMessage - The message in the error thrown when the parsing is not possible
+ */
+function parseTimestamp(timestamp?: Timestamp, errorMessage: string = ""): Date {
+    if (!timestamp) {
+        throw new Error(errorMessage, { cause: "NoDate" });
+    }
+
+    return new Date(Number(timestamp.seconds) * 1000);
+}
+
+async function requestProjectInformation(
+    project: Project,
+    decisionStatistics: Project_Information_DecisionStatistics,
+): Promise<ProjectInformationInterface> {
+    const projectInformation = await getProjectInformation(project.id);
+    const startDate = parseTimestamp(
+        projectInformation.creationDate,
+        "Couldn't load start date of project.",
+    );
+    const startDateForStage = parseTimestamp(
+        projectInformation.lastStageStarted,
+        "Couldn't load start date of latest stage.",
+    );
+    const MILLIS_OF_ONE_DAY = 8.64e7;
+    const daysInStage = Math.round(
+        Math.abs(Date.now() - startDateForStage.getTime()) / MILLIS_OF_ONE_DAY,
+    );
+
+    const numberOfReviewedPapers = sumBy(decisionStatistics.statistics, (statistic) =>
+        [PaperDecision.ACCEPTED, PaperDecision.DECLINED].includes(statistic.decision)
+            ? Number(statistic.count)
+            : 0,
+    );
+
+    const numberOfPapers = sumBy(decisionStatistics.statistics, (statistic) =>
+        Number(statistic.count),
+    );
+
+    return {
+        projectName: project.name,
+        projectStart: startDate,
+        projectStage: project.currentStage,
+        daysInStage: daysInStage,
+        estimatedRemainingDays:
+            (daysInStage * numberOfPapers) / numberOfReviewedPapers - daysInStage,
+        totalPapersInStage: numberOfPapers,
+        reviewedPapersInStage: numberOfReviewedPapers,
+    };
+}
+
+/**
+ * Loads project information and open reviews for the currently opened project.
+ */
+export const load: PageLoad = async ({ params, parent }) => {
+    const loadingProject = parent().then((project) => project.loadingProject);
+
+    const openReviews: Promise<PaperListEntryInterface[]> = getPapersToReview(params.projectId)
+        .then((allUndecidedPapers) =>
+            allUndecidedPapers
+                .map((projectPaper) => ({
+                    projectId: params.projectId,
+                    paper: projectPaper,
+                    showReviewStatus: true,
+                }))
+                .sort((a, b) => {
+                    const stageComparison = Number(a.paper.stage - b.paper.stage);
+                    if (stageComparison !== 0) return stageComparison;
+
+                    return comparePaperId(a.paper.localId, b.paper.localId);
+                }),
+        )
+        .catch(() => {
+            throw new Error("Couldn't load open reviews.");
+        });
+
+    const loadingDecisionStatistics = loadingProject.then((project) =>
+        getDecisionStatisticsForStage(project.id, project.currentStage),
+    );
+
+    const projectInformation: Promise<ProjectInformationInterface> = Promise.all([
+        loadingProject,
+        loadingDecisionStatistics,
+    ])
+        .then(([project, decisionStatistics]) =>
+            requestProjectInformation(project, decisionStatistics),
+        )
+        .catch((error) => {
+            throw new Error(
+                error.cause === "NoDate" ? error.message : "Couldn't load project information.",
+            );
+        });
+
+    const stageProgress: Promise<StageProgressInterface> = Promise.all([
+        loadingProject,
+        loadingDecisionStatistics,
+    ])
+        .then(([project, decisionStatistics]) => ({
+            stage: project.currentStage,
+            decisions: decisionStatistics,
+        }))
+        .catch(() => {
+            throw new Error("Couldn't load stage progress.");
+        });
+
+    return { openReviews, projectInformation, stageProgress };
+};

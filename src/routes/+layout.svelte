@@ -1,27 +1,49 @@
 <script lang="ts">
-    let { children } = $props();
+    import { cn } from "#lib/utils/shadcn-helper.js";
+    // eslint-disable-next-line no-restricted-imports -- the global stylesheet lives outside src/lib, see components.json.
+    import "../app.css";
+    import { Toaster } from "svelte-sonner";
+    import type { LayoutProps } from "./$types";
+    import { setUserContext } from "#lib/custom-context/user-context.js";
+    import type { User } from "#lib/api/types.js";
+    import { IS_IN_DEV_MODE } from "#lib/constants.js";
+
+    let { data, children }: LayoutProps = $props();
+
+    // `user` is only null on public pages and while redirecting to sign in, see `load` in +layout.ts
+    let userState = $derived<User>(data.user as User);
+
+    $effect(() => {
+        if (data && data.user) {
+            userState = data.user;
+        }
+    });
+    setUserContext(() => userState);
+
+    if (IS_IN_DEV_MODE) {
+        console.warn("Running in development mode");
+    }
 </script>
 
-<h1>Global Layout</h1>
+<!-- <ModeWatcher defaultMode="light" -->
+<Toaster richColors />
 
-{@render children()}
+<div class="flex h-screen w-screen flex-col items-start gap-4 p-4">
+    {@render children()}
+</div>
 
-<a href="/archivedprojects">Archived Projects</a><br />
-<a href="/paper/42">Paper 42 View</a><br />
-<a href="/project/42">Project 42 Dashboard</a><br />
-<a href="/project/42/paper/12">Project 42 Paper 12 View</a><br />
-<a href="/project/42/paper/new">Project 42 Paper Create View</a><br />
-<a href="/project/42/papers">Project 42 Papers</a><br />
-<a href="/project/42/settings/general">Project 42 General Settings</a><br />
-<a href="/project/42/settings/members">Project 42 Members Settings</a><br />
-<a href="/project/42/settings/review">Project 42 Review Settings</a><br />
-<a href="/project/42/settings/slr">Project 42 SLR Settings</a><br />
-<a href="/project/42/statistics">Project 42 Statistics</a><br />
-<a href="/readinglist">Reading List</a><br />
-<a href="/resetpassword">Reset Password</a><br />
-<a href="/settings/account">Account Settings</a><br />
-<a href="/settings/projectsetup">Project Setup Settings</a><br />
-<a href="/settings/shortcuts">Shortcuts Settings</a><br />
-<a href="/signin">Sign In</a><br />
-<a href="/signup">Sign Up</a><br />
-<a href="/">Homepage</a><br />
+{#if IS_IN_DEV_MODE}
+    <div
+        class={cn(
+            "absolute right-1 bottom-1 rounded-md px-1.5",
+            "bg-red-300 sm:bg-green-300 md:bg-yellow-300 lg:bg-blue-300 xl:bg-purple-300 2xl:bg-pink-300",
+        )}
+    >
+        <div class="max-sm:visible sm:hidden">--</div>
+        <div class="max-sm:hidden sm:visible md:hidden">sm</div>
+        <div class="max-md:hidden md:visible lg:hidden">md</div>
+        <div class="max-lg:hidden lg:visible xl:hidden">lg</div>
+        <div class="max-xl:hidden xl:visible 2xl:hidden">xl</div>
+        <div class="max-2xl:hidden 2xl:visible">2xl</div>
+    </div>
+{/if}

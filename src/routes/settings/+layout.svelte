@@ -1,7 +1,9 @@
 <script lang="ts">
-    let { children } = $props();
+    import SimpleNavigationBar from "#lib/components/composites/navigation-bar/SimpleNavigationBar.svelte";
+
+    const { children } = $props();
 </script>
 
-<h2>Settings Layout</h2>
+<SimpleNavigationBar backRef="/" loadingTitle={Promise.resolve("Settings")} />
 
 {@render children()}

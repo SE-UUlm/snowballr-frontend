@@ -1,0 +1,182 @@
+name: End-to-End Tests
+
+on:
+    push:
+        branches:
+            - main
+            - develop
+    pull_request:
+    workflow_dispatch:
+
+concurrency:
+    group: ${{ github.workflow }}-${{ github.ref || github.run_id }}
+    cancel-in-progress: true
+
+env:
+    PUBLIC_API_BASE_URL: ${{ vars.PUBLIC_API_BASE_URL }}
+    TESTS_PER_SHARD: ${{ vars.TESTS_PER_SHARD }}
+    # Fast-failing: a PR run that has not opted into the full suite via "#e2e-run-all".
+    IS_FAST_FAILING: ${{ github.event_name == 'pull_request' && !contains(github.event.pull_request.body, '#e2e-run-all') }}
+    # Complete: a push, or a PR that opted in via "#e2e-run-all" (not on workflow_dispatch).
+    IS_COMPLETE_RUN: ${{ github.event_name == 'push' || (github.event_name == 'pull_request' && contains(github.event.pull_request.body, '#e2e-run-all')) }}
+
+jobs:
+    determine-shards:
+        name: Determine Number of Shards
+        runs-on: ubuntu-latest
+        outputs:
+            matrix: ${{ steps.create-matrix.outputs.matrix }}
+            visual-matrix: ${{ steps.create-matrix.outputs.visual-matrix }}
+            is-fast-failing: ${{ steps.create-matrix.outputs.is-fast-failing }}
+            is-complete-run: ${{ steps.create-matrix.outputs.is-complete-run }}
+        steps:
+            - name: Checkout repository
+              uses: actions/checkout@v7
+              with:
+                  # Full history so a fast-failing run can diff against the PR base ref.
+                  fetch-depth: 0
+
+            - name: Setup
+              uses: ./.github/workflows/setup/
+
+            - name: Create Shard Matrix
+              id: create-matrix
+              env:
+                  BASE_REF: ${{ github.base_ref }}
+              run: |
+                  # Re-export the workflow-level flags so the test jobs can use them in `if:`.
+                  echo "is-fast-failing=$IS_FAST_FAILING" >> "$GITHUB_OUTPUT"
+                  echo "is-complete-run=$IS_COMPLETE_RUN" >> "$GITHUB_OUTPUT"
+
+                  # A fast-failing run only executes tests for changed code, so the shard
+                  # count must be derived from that subset rather than the whole suite.
+                  only_changed=()
+                  if [[ "$IS_FAST_FAILING" == "true" ]]; then
+                    only_changed=(--only-changed="origin/${BASE_REF}")
+                    echo "Fast-failing run: counting only tests affected by changes vs origin/${BASE_REF}"
+                  else
+                    echo "Complete run: counting all E2E tests"
+                  fi
+
+                  # Prints a shard matrix for the tests that `playwright test --list` finds with the
+                  # given arguments, splitting them into shards of TESTS_PER_SHARD tests (at least one).
+                  create_matrix() {
+                    local test_count shards shard_array
+                    test_count="$(pnpm exec playwright test --list --reporter list "$@" | tail -n1 | sed -E 's/^Total: *([0-9]+).*/\1/')"
+                    if ! [[ "$test_count" =~ ^[0-9]+$ ]]; then
+                      echo "Error: Failed to extract a valid test count. Got: '$test_count'" >&2
+                      return 1
+                    fi
+
+                    shards=$((test_count / ${{ env.TESTS_PER_SHARD }})); [ $shards -eq 0 ] && shards=1
+                    echo "Dividing $test_count tests on $shards shards" >&2
+
+                    shard_array=$(seq -s, 1 $shards | sed 's/,/","/g')
+                    echo "{\"shard\": [\"$shard_array\"]}"
+                  }
+
+                  # E2E tests that will actually run
+                  matrix="$(create_matrix "${only_changed[@]}")"
+                  echo "E2E matrix: $matrix"
+                  echo "matrix=$matrix" >> "$GITHUB_OUTPUT"
+
+                  # Visual regression tests always run completely, never only the changed ones.
+                  # Listing doesn't connect to the browser, so a placeholder endpoint suffices.
+                  visual_matrix="$(PW_VISUAL_WS_ENDPOINT=ws://unused create_matrix --config playwright.visual.config.ts)"
+                  echo "Visual matrix: $visual_matrix"
+                  echo "visual-matrix=$visual_matrix" >> "$GITHUB_OUTPUT"
+
+    ff-e2e-test:
+        name: Fast-Failing End-to-End Testing with Playwright
+        if: ${{ needs.determine-shards.outputs.is-fast-failing == 'true' }}
+        runs-on: ubuntu-24.04
+        timeout-minutes: 30
+        needs: determine-shards
+        strategy:
+            fail-fast: false
+            matrix: ${{ fromJSON(needs.determine-shards.outputs.matrix) }}
+        steps:
+            - name: Checkout repository
+              uses: actions/checkout@v7
+              with:
+                  fetch-depth: 0
+
+            - name: E2E-Setup
+              uses: ./.github/workflows/e2e-setup/
+
+            - name: Run only tests for changed code (fail fast)
+              id: fail-fast-run
+              run: pnpm run test:e2e --shard ${{ matrix.shard }}/${{ strategy.job-total }} --only-changed=origin/${{ github.base_ref }}
+
+            - name: Archive Playwright report
+              uses: actions/upload-artifact@v7
+              if: ${{ !cancelled() }}
+              with:
+                  name: ff-playwright-report-${{ matrix.shard }}
+                  path: e2e-report/
+                  retention-days: 30
+
+    e2e-test:
+        name: Complete End-to-End Testing with Playwright
+        if: ${{ needs.determine-shards.outputs.is-complete-run == 'true' }}
+        runs-on: ubuntu-24.04
+        timeout-minutes: 30
+        needs: determine-shards
+        strategy:
+            fail-fast: false
+            matrix: ${{ fromJSON(needs.determine-shards.outputs.matrix) }}
+        steps:
+            - name: Checkout repository
+              uses: actions/checkout@v7
+              with:
+                  fetch-depth: 0
+
+            - name: E2E-Setup
+              uses: ./.github/workflows/e2e-setup/
+
+            - name: Run E2E tests
+              run: pnpm run test:e2e --shard ${{ matrix.shard }}/${{ strategy.job-total }}
+
+            - name: Archive Playwright report
+              uses: actions/upload-artifact@v7
+              if: ${{ !cancelled() }}
+              with:
+                  name: playwright-report-${{ matrix.shard }}
+                  path: e2e-report/
+                  retention-days: 30
+
+    visual-test:
+        name: Visual Regression Testing with Playwright
+        # Always runs the complete visual suite, never only the tests affected by changes, since e.g.
+        # a dependency bump can change the appearance without touching any test.
+        runs-on: ubuntu-24.04
+        timeout-minutes: 30
+        needs: determine-shards
+        strategy:
+            fail-fast: false
+            matrix: ${{ fromJSON(needs.determine-shards.outputs.visual-matrix) }}
+        steps:
+            - name: Checkout repository
+              uses: actions/checkout@v7
+
+            - name: Setup
+              uses: ./.github/workflows/setup/
+
+            # See e2e-setup: obscure interaction between IPv6 and Docker in GitHub Pipelines.
+            - name: Avoid ERR_NETWORK_CHANGED
+              shell: bash
+              run: |
+                  sudo sysctl -w net.ipv6.conf.default.disable_ipv6=1
+                  sudo sysctl -w net.ipv6.conf.all.disable_ipv6=1
+
+            # The browser runs in the Playwright Docker image, so no local browsers are installed.
+            - name: Run visual regression tests
+              run: pnpm run test:visual --shard ${{ matrix.shard }}/${{ strategy.job-total }}
+
+            - name: Archive visual regression report
+              uses: actions/upload-artifact@v7
+              if: ${{ !cancelled() }}
+              with:
+                  name: visual-report-${{ matrix.shard }}
+                  path: visual-report/
+                  retention-days: 30

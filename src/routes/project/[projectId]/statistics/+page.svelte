@@ -1,7 +1,21 @@
 <script lang="ts">
-    import type { PageData } from "./$types";
+    import ProjectNavigationBar from "#lib/components/composites/navigation-bar/ProjectNavigationBar.svelte";
 
-    export let data: PageData;
+    const { data } = $props();
+    const { projectId, loadingProject } = $derived(data);
 </script>
 
-<h3>Project {data.projectId} Statistics</h3>
+<svelte:head>
+    {#await loadingProject}
+        <title>Loading Project...</title>
+    {:then project}
+        <title>Statistics | {project.name}</title>
+    {:catch}
+        <title>Statistics</title>
+    {/await}
+</svelte:head>
+<ProjectNavigationBar defaultTabValue="statistics" {loadingProject} {projectId} />
+
+<div class="flex h-full w-full items-center justify-center">
+    🚧 This page is under construction. 🚧
+</div>

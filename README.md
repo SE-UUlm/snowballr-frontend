@@ -1,30 +1,86 @@
+<div align="center">
+    <picture>
+        <img alt="SnowballR Logo" src="images/snowballr-logo-with-text.png" width="700"/>
+    </picture>
+</div>
+
+<div align="center">
+    <a href="https://github.com/SE-UUlm/snowballr-frontend/releases/latest">
+        <!-- TODO: Enable once we have a release
+        <img alt="Version" src="https://img.shields.io/github/v/release/SE-UUlm/snowballr-frontend?label=Version&color=light-green">
+        -->
+        <img alt="Version" src="https://img.shields.io/badge/Version-Not%20Releases%20Yet-red">
+    </a>
+    <a href="https://github.com/SE-UUlm/snowballr-frontend/actions/workflows/code_quality_checks.yml">
+        <img alt="Code Quality Workflow Status" src="https://img.shields.io/github/actions/workflow/status/SE-UUlm/snowballr-frontend/code_quality_checks.yml?logo=github&label=Code%20Quality">
+    </a>
+    <a href="https://snowballr.informatik.uni-ulm.de">
+        <img alt="Production Website" src="https://custom-icon-badges.demolab.com/badge/Production_Website-gray?logo=snowballr">
+    </a>
+    <a href="https://snowballr-dev.informatik.uni-ulm.de">
+        <img alt="Development Website" src="https://custom-icon-badges.demolab.com/badge/Development_Website-gray?logo=snowballr">
+    </a>
+    <a href="https://github.com/SE-UUlm/snowballr-frontend/pkgs/container/snowballr-frontend">
+        <img alt="Docker" src="https://img.shields.io/badge/Docker-ghcr.io-blue">
+    </a>
+    <a href="https://github.com/SE-UUlm/snowballr-frontend/wiki">
+        <img alt="GitHub Wiki" src="https://img.shields.io/badge/Wiki-grey?logo=github">
+    </a>
+    <a href="https://deepwiki.com/SE-UUlm/snowballr-frontend">
+        <img alt="Ask DeepWiki" src="https://deepwiki.com/badge.svg">
+    </a>
+    <a href="https://github.com/SE-UUlm/snowballr-frontend/blob/main/LICENSE">
+        <img alt="License" src="https://img.shields.io/github/license/SE-UUlm/snowballr-frontend?label=License">
+    </a>
+</div>
+
 # SnowballR Frontend
 
-Frontend of the SnowballR project.
+**SnowballR** is a web-based tool supporting _Systematic Literature Reviews (SLR)_.
 
-## Use Cases
+## SnowballR's use cases
 
-To keep track of the use cases we are working on, we are using the GitHub project board feature. You can find them [here](https://github.com/orgs/SE-UUlm/projects/2/views/7).
+![Open Use Cases](https://img.shields.io/github/issues-search?query=repo%3ASE-UUlm%2Fsnowballr-frontend%20is%3Aopen%20is%3Aissue%20label%3A%22use%20case%22%20&label=open)
+![Closed Use Cases](https://img.shields.io/github/issues-search?query=repo%3ASE-UUlm%2Fsnowballr-frontend%20is%3Aclosed%20is%3Aissue%20label%3A%22use%20case%22%20&label=closed&color=light-green)
 
-## Developing
+You can find all
+[use cases on GitHub](https://github.com/SE-UUlm/snowballr-frontend/issues?q=is%3Aissue%20label%3A%22use%20case%22%20).
 
-Once you've installed dependencies with `npm install`, start a development server:
+## Getting Started
 
-```bash
-npm run dev
-
-# or start the server and open the app in a new browser tab
-npm run dev -- --open
-```
-
-## Building
-
-To create a production version of your app:
+The fastest way to get started is to use the provided Docker setup. To do so, run the following commands:
 
 ```bash
-npm run build
+git clone git@github.com:SE-UUlm/snowballr-frontend.git
+cd snowballr-frontend
+docker compose up
 ```
 
-You can preview the production build with `npm run preview`.
+Be sure to have the environment variables set or create a `.env` file in the root directory of the project (see
+[below](#environment-variables)).
 
-> To deploy your app, you may need to install an [adapter](https://svelte.dev/docs/kit/adapters) for your target environment.
+### Environment Variables
+
+The app requires a set of environment variables to run. You can set them in a `.env` file in the root directory of the
+project. Either create the file manually or copy the provided example:
+
+```bash
+cp .env.example .env
+```
+
+The environment variables are as follows:
+
+| Variable                   |      Required      |    Default    | Description                                                                                                                       |
+| -------------------------- | :----------------: | :-----------: | --------------------------------------------------------------------------------------------------------------------------------- |
+| `PUBLIC_API_BASE_URL`      | :white_check_mark: |       -       | The URL of the backend API.                                                                                                       |
+| `PUBLIC_IS_DEV_MODE`       |        :x:         |     false     | Whether the app is in development mode. This may enable additional development tooling.                                           |
+| `PUBLIC_CREDENTIAL_POLICY` |        :x:         | "same-origin" | When the credentials for the backend should be attached to the request. Possible values are "same-origin", "include", and "omit". |
+| `PORT`                     |       :x:\*        |     4173      | The port where the frontend is served                                                                                             |
+| `GRPC_PORT`                |       :x:\*        |     3000      | The port of the mock backend where the native server is listening on                                                              |
+| `GRPC_WEB_PORT`            |       :x:\*        |     3001      | The port of the mock backend where the gRPC web proxy is listening on                                                             |
+
+\* only used when using the docker compose profiles.
+
+### Building from Source
+
+See [our wiki](https://github.com/SE-UUlm/snowballr-frontend/wiki/Getting-Started) to build the project from source.

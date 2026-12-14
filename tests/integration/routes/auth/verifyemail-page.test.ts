@@ -1,0 +1,49 @@
+import { render, screen } from "@testing-library/svelte";
+import { describe, expect, test } from "vitest";
+import { AuthenticationStatus } from "@se-uulm/snowballr-grpc-client/authentication";
+import VerifyEmailPage from "#routes/(auth)/verifyemail/+page.svelte";
+import { load } from "#routes/(auth)/verifyemail/+page.js";
+import { mockApi, mockFailedApi } from "#tests/setupTest.js";
+import { getAuthenticationStatus, verifyEmail } from "#lib/api/auth.js";
+
+/**
+ * Runs the page's loader for the given URL and renders the page with the loaded data, because the
+ * page shows whatever the loader's verification promise rejects with.
+ */
+async function openVerificationLink(link: string) {
+    mockApi(getAuthenticationStatus, AuthenticationStatus.UNAUTHENTICATED);
+    const data = await load({ url: new URL(link) } as Parameters<typeof load>[0]);
+    render(VerifyEmailPage, { target: document.body, props: { data } as never });
+}
+
+describe("Verify-email page", () => {
+    test("When the token is invalid, then the link is reported as invalid", async () => {
+        mockFailedApi(verifyEmail, "invalid-argument", "invalid token");
+
+        await openVerificationLink("http://localhost/verifyemail?token=abc");
+
+        expect(await screen.findByText(/This verification link is invalid/)).toBeInTheDocument();
+    });
+
+    test("When the token is unknown, then the link is reported as expired", async () => {
+        mockFailedApi(verifyEmail, "not-found", "unknown token");
+
+        await openVerificationLink("http://localhost/verifyemail?token=abc");
+
+        expect(await screen.findByText(/has probably expired/)).toBeInTheDocument();
+    });
+
+    test("When verifying fails for another reason, then a server error is shown", async () => {
+        mockFailedApi(verifyEmail, "unavailable");
+
+        await openVerificationLink("http://localhost/verifyemail?token=abc");
+
+        expect(await screen.findByText("Server Error")).toBeInTheDocument();
+    });
+
+    test("When the link has no token, then the missing token is reported", async () => {
+        await openVerificationLink("http://localhost/verifyemail");
+
+        expect(await screen.findByText(/missing a token/)).toBeInTheDocument();
+    });
+});
