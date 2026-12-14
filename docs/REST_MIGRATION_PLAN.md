@@ -68,25 +68,33 @@ Today `mockApiCall`, `mockFailedApiCall` and `mockPendingApiCall` in `tests/setu
 Tracked by [SE-UUlm/snowballr#69](https://github.com/SE-UUlm/snowballr/issues/69) (frontend part:
 [#542](https://github.com/SE-UUlm/snowballr-frontend/issues/542)).
 
-- [ ] Replace `mock-backend-version.js` with a pinned `ghcr.io/se-uulm/snowballr-backend` image and its configuration
-- [ ] Start one Postgres + backend stack per worker; truncate all tables for the isolated fixture
-- [ ] Check that the fetcher orchestrator and scheduler hold no state that a truncate leaves stale
-- [ ] TypeScript gRPC-Web → gRPC translator in `page.route`, including cookie and `set-cookie` ↔ metadata
-- [ ] Seed test data with the generated REST client
+- [x] Replace `mock-backend-version.js` with a pinned `ghcr.io/se-uulm/snowballr-backend` image and its configuration
+      (`tests/e2e/utils/helper/backend-version.js`, `v0.3.0`)
+- [x] Start one Postgres + backend stack per worker; truncate all tables for the isolated fixture
+- [x] Check that the fetcher orchestrator and scheduler hold no state that a truncate leaves stale: the scheduler's
+      jobs live in the database, and only fetch jobs still in flight survive in the orchestrator's queue. The tests
+      start no fetching: no test accepts a paper in a project with fetchers
+- [x] TypeScript gRPC-Web → gRPC translator in `page.route`, including cookie and `set-cookie` ↔ metadata
+      (`tests/e2e/utils/helper/grpc-web-translator.ts`)
+- [ ] Seed test data with the generated REST client. Deferred to a follow-up: the fixtures still seed through the
+      gRPC client (through the translator), and the REST API of `v0.3.0` cannot archive a project, which the visual
+      seed needs. Data that the API cannot create (a stage above the highest open one, citations) is written with
+      SQL by `DockerBackend.setMaxStage` and `DockerBackend.addCitation`
 - [x] Adapt `project-paper.ts` and `review.ts` to `ProjectPaperRequest` (project ID + paper ID) and drop uses of
       `Project.Paper.id`; remove the e2e cleanup through the removed `RemovePaperFromProject`
       ([#834](https://github.com/SE-UUlm/snowballr-frontend/issues/834))
 - [x] Bump `@se-uulm/snowballr-grpc-client` to `0.3.0` ([#841](https://github.com/SE-UUlm/snowballr-frontend/issues/841))
-- [ ] Bump `@se-uulm/snowballr-grpc-client` to the version built from the pinned backend's commit
+- [x] Bump `@se-uulm/snowballr-grpc-client` to the version built from the pinned backend's commit (`0.3.0` is the
+      release of backend `v0.3.0`; nothing to bump)
 - [x] Visual seed: set the decision matrix to one reviewer (`ACCEPTED` ← 1 × accepted, `DECLINED` ← 1 × declined) and
       let `createReview` set the paper decisions instead of the removed `UpdateProjectPaper`
       ([#834](https://github.com/SE-UUlm/snowballr-frontend/issues/834))
-- [ ] Check the visual baselines for the project turning `ACTIVE_LOCKED` after the first review, and that no fetchers
-      are configured, so accepting a paper starts no snowballing
-- [ ] `AddPaperToProject` is idempotent since grpc client `0.3.0`; only the mock backend still returns
+- [x] Check the visual baselines for the project turning `ACTIVE_LOCKED` after the first review, and that no fetchers
+      are configured, so accepting a paper starts no snowballing (the review and SLR settings now show the lock)
+- [x] `AddPaperToProject` is idempotent since grpc client `0.3.0`; only the mock backend still returns
       `ALREADY_EXISTS`. Remove the `already-exists` branch after `addPaperToProject` in `addPaperCandidates`
       (`src/lib/model/paper-candidate.ts`), its unit test and the note in the `addPaperToProject` doc comment
-- [ ] Update wiki/Testing.md
+- [x] Update wiki/Testing.md
 - [ ] Archive `snowballr-mock-backend` once nothing else depends on it
 
 ## Step 3: REST wiring (no domain switched yet)

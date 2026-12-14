@@ -4,7 +4,7 @@
 
 This repository contains the **SnowballR frontend**: a SvelteKit + TypeScript application that talks to the
 backend over gRPC-Web. UI is built on shadcn/ui (Svelte port) and Tailwind CSS v4. Tests are split into unit
-(Vitest), integration (Vitest + Svelte Testing Library), and end-to-end (Playwright against the mock backend).
+(Vitest), integration (Vitest + Svelte Testing Library), and end-to-end (Playwright against the real backend in Docker).
 Prefer referencing the wiki and existing docs over restating them here. If you must summarize, keep it short
 and point to the canonical page.
 
@@ -88,8 +88,8 @@ and point to the canonical page.
 | Routes                                | src/routes/                                                                   | SvelteKit page/layout files.                                                                       |
 | Components (ours)                     | src/lib/components/composites/                                                | PascalCase Svelte files.                                                                           |
 | shadcn-svelte primitives              | src/lib/components/primitives/                                                | Configured via `components.json`.                                                                  |
-| E2E shared fixture                    | tests/e2e/utils/fixtures/shared-fixture.ts                                    | One mock backend per worker.                                                                       |
-| E2E isolated fixture                  | tests/e2e/utils/fixtures/isolated-fixture.ts                                  | One mock backend per test.                                                                         |
+| E2E shared fixture                    | tests/e2e/utils/fixtures/shared-fixture.ts                                    | One backend stack per worker; a new user per test.                                                 |
+| E2E isolated fixture                  | tests/e2e/utils/fixtures/isolated-fixture.ts                                  | One backend stack per worker; all data deleted before each test.                                   |
 | Visual regression tests               | wiki/Testing.md#visual-regression-tests                                       | Browser runs in the Playwright Docker image; fixed data; baselines via update script.              |
 | Example POM                           | tests/e2e/homepage/create-project-dialog-model.ts                             | Reference for `*-dialog-model.ts` style.                                                           |
 | Test data helpers                     | tests/example-data.ts, tests/model-builder.ts                                 | Prefer the model builder; example data may change.                                                 |
