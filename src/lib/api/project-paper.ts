@@ -79,7 +79,8 @@ export async function getNextPaperToReview(
 /**
  * Adds a paper to a stage of a project.
  *
- * Rejects with kind `"already-exists"` if the paper is already in the project.
+ * Adding a paper that is already in the project changes nothing and returns its existing project
+ * paper, even if it is in another stage.
  *
  * @param projectId - The ID of the project
  * @param paperId - The ID of the paper

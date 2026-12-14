@@ -275,13 +275,7 @@ export async function addPaperCandidates(
 
         try {
             await addPaperToProject(target.projectId, paper.id, target.stage);
-        } catch (error) {
-            // Another user may have added the same paper in the meantime; it is in the project either way.
-            if (isApiError(error, "already-exists")) {
-                summary.added++;
-                continue;
-            }
-
+        } catch {
             toast.error(`Paper '${candidate.paper.title}' could not be added.`);
             summary.failed.push({ candidate, step: "add" });
             continue;
