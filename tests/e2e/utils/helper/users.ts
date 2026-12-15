@@ -1,4 +1,4 @@
-import type { User } from "#tests/e2e/utils/helper/mock-backend.js";
+import type { User } from "#tests/e2e/utils/helper/backend.js";
 
 export const alice: User = {
     firstName: "Alice",

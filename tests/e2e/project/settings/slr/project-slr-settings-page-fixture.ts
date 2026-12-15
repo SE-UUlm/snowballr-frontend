@@ -1,6 +1,6 @@
 import { test as base } from "#tests/e2e/utils/fixtures/shared-fixture.js";
 import { expect } from "@playwright/test";
-import { createPaper } from "#tests/model-builder.js";
+import { createUniquePaper } from "#tests/e2e/utils/helper/papers.js";
 import { ProjectSLRSettingsPageModel } from "#tests/e2e/project/settings/slr/project-slr-settings-page-model.js";
 import { ProjectPaperViewPageModel } from "#tests/e2e/project/paper/project-paper-view-page-model.js";
 import { HomePageModel } from "#tests/e2e/homepage/home-page-model.js";
@@ -33,7 +33,7 @@ export const test = base.extend<ProjectSlrSettingsPageFixtures>({
                 .response.then((project) => (projectSLRSettingsPage.projectId = project.id));
 
             const paper = await apiClient.createPaper(
-                createPaper({ title: "Maybe as Decision Setting Test Paper" }),
+                createUniquePaper({ title: "Maybe as Decision Setting Test Paper" }),
             ).response;
 
             await apiClient

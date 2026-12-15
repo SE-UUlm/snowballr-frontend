@@ -25,7 +25,7 @@ On this page, we will cover the following topics:
   - [How It Works](#how-it-works)
   - [Writing a Visual Test](#writing-a-visual-test)
   - [Updating Baselines](#updating-baselines)
-  - [Bumping Playwright or the Mock Backend](#bumping-playwright-or-the-mock-backend)
+  - [Bumping Playwright or the Backend](#bumping-playwright-or-the-backend)
 
 ## Test Data
 
@@ -164,11 +164,25 @@ end-to-end tests and getting feedback on them more quickly.
 
 ### Requirements
 
-The E2E tests require a mock backend to be running for each supported browser (Chromium, Firefox, and WebKit).
-These mock backends simulate the backend responses.
+The E2E tests run against the real backend. Each Playwright worker starts its own stack of a PostgreSQL database and
+the backend with Docker, which therefore has to be installed and running. The images are pinned in
+[`backend-version.js`](https://github.com/SE-UUlm/snowballr-frontend/blob/develop/tests/e2e/utils/helper/backend-version.js)
+and pulled before the tests start. The backend is configured for testing: its two dummy fetchers search a fixed list of
+papers, it keeps emails in memory instead of sending them, new users are verified on registration, and passwords are
+hashed with cheap parameters, as every test registers and signs in a user. When a test fails, the backend's log of that
+test is attached to its report as `backend-logs`.
 
-The E2E tests will automatically create these mock backends using docker,
-requiring it to be installed and running.
+There is no gRPC-Web proxy in the stack. Instead, the fixtures intercept the browser's gRPC-Web requests and translate
+them to native gRPC calls to the backend
+([`grpc-web-translator.ts`](https://github.com/SE-UUlm/snowballr-frontend/blob/develop/tests/e2e/utils/helper/grpc-web-translator.ts)),
+passing on the page's cookies. This goes away with the migration to the REST API.
+
+A stack starts in about ten seconds. Its containers are labeled `snowballr-e2e`; if an aborted run leaves some behind,
+remove them with:
+
+```bash
+docker rm --force $(docker ps --all --quiet --filter label=snowballr-e2e)
+```
 
 ### Best Practices
 
@@ -176,12 +190,17 @@ requiring it to be installed and running.
    Instead of importing the `test` fixture directly from "@playwright/test",
    use the `test` variable exported from one of the following:
    - [`utils/fixtures/shared-fixture.ts`](https://github.com/SE-UUlm/snowballr-frontend/blob/develop/tests/e2e/utils/fixtures/shared-fixture.ts)
-     (a new mock backend is started for each worker)
+     (the data is kept between tests, but each test gets a new user)
    - [`utils/fixtures/isolated-fixture.ts`](https://github.com/SE-UUlm/snowballr-frontend/blob/develop/tests/e2e/utils/fixtures/isolated-fixture.ts)
-     (a new mock backend is started for each test)
+     (all data is deleted before each test)
 
-   This ensures that the API calls to the mock backend are automatically redirected to the correct mock backend
-   instance based on the browser the test is running in.
+   Both route the API calls of the page to the worker's backend and sign the page in as the fixture's user. A test of
+   the shared fixture sees what other tests created outside of their users' projects, e.g. papers and users, so it must
+   not rely on the database being empty.
+
+   Create the data of a fixture one API call after another, not with `Promise.all`: the backend runs its transactions
+   serializable and fails concurrent changes of the same data. What the API cannot create, such as a stage above the
+   highest open one or a citation, `DockerBackend` writes to the database directly (`setMaxStage`, `addCitation`).
 
    In general, it makes sense to create an own fixture for each test class to set up the tests and to use an object in
    multiple tests or run a certain function before / after each test. Instead of using `beforeAll` or `afterAll` in the
@@ -254,7 +273,7 @@ not run on your machine, but in the official
 - [`scripts/run-visual-tests.js`](https://github.com/SE-UUlm/snowballr-frontend/blob/develop/scripts/run-visual-tests.js)
   starts the container, runs Playwright against it and stops the container again. The image tag is taken from the
   installed `@playwright/test` version in `node_modules`, as client and server versions must match exactly.
-- The tests themselves, the preview server of the frontend and the mock backends still run on your machine.
+- The tests themselves, the preview server of the frontend and the backend stacks still run on your machine.
   `exposeNetwork: "<loopback>"` lets the browser in the container reach them via `localhost`, so the regular E2E
   fixtures and POMs can be reused. Unlike the E2E tests, every run builds the app and starts a new preview server, as
   one that is already running may serve an outdated build. If port 4173 is in use, stop the other preview first.
@@ -273,9 +292,9 @@ Reuse the POMs of the E2E tests to locate elements. A test should:
 
 1. **Use the visual fixture**: Import `test` from
    [`tests/visual/utils/visual-fixture.ts`](https://github.com/SE-UUlm/snowballr-frontend/blob/develop/tests/visual/utils/visual-fixture.ts).
-   It extends the isolated fixture (one fresh mock backend per test) and
+   It extends the isolated fixture (an empty database for each test) and
    - freezes the browser clock, so dates and relative times never change, and
-   - replaces the project dates that the mock backend sets from its own clock with fixed ones.
+   - replaces the project dates that the backend sets from its own clock with fixed ones.
 
    Request the `visualData` fixture to seed the
    [fixed visual test data](https://github.com/SE-UUlm/snowballr-frontend/blob/develop/tests/visual/utils/visual-data.ts)
@@ -298,7 +317,10 @@ Reuse the POMs of the E2E tests to locate elements. A test should:
 Keep the screenshots deterministic:
 
 - Only use the fixed visual test data, never the example data or the model builder. Create additional data through the
-  API **one after another** (not with `Promise.all`), as the mock backend assigns ids sequentially.
+  API **one after another** (not with `Promise.all`), so that the order of the data and the ids the backend numbers
+  sequentially (e.g. a paper's ID within its project) are the same in every run. Other ids are random UUIDs, so keep
+  them out of the screenshots; the paper view shows the beginning of a paper's UUID, which `hidePaperIds(page)` covers
+  with a box of fixed width.
 - Animations are disabled and the text cursor is hidden for all screenshots (see the config).
 - If a value can't be pinned, hide it with the
   [`mask`](https://playwright.dev/docs/api/class-pageassertions#page-assertions-to-have-screenshot-1-option-mask)
@@ -327,11 +349,12 @@ machine are valid in CI.
 The update never deletes a baseline. When you rename or remove a screenshot (the name passed to `toHaveScreenshot`) or
 a test file, delete the old PNG yourself, otherwise it stays in the repository unused.
 
-### Bumping Playwright or the Mock Backend
+### Bumping Playwright or the Backend
 
 - **Playwright**: A new version comes with a new browser build, which may render some pixels differently, so a bump
   (e.g. by Dependabot) may fail the visual tests. The scripts pick up the new Docker image automatically. Check out the
   branch, run `pnpm run test:visual:update`, review the changed baselines and commit them to that branch.
-- **Mock backend**: The visual test data is created through the API of the mock backend
-  ([`mock-backend-version.js`](https://github.com/SE-UUlm/snowballr-frontend/blob/develop/tests/e2e/utils/helper/mock-backend-version.js)),
-  so a changed behavior can change the screenshots as well. Proceed in the same way.
+- **Backend**: The visual test data is created through the API of the backend
+  ([`backend-version.js`](https://github.com/SE-UUlm/snowballr-frontend/blob/develop/tests/e2e/utils/helper/backend-version.js)),
+  so a changed behavior can change the screenshots as well. Proceed in the same way. Bump
+  `@se-uulm/snowballr-grpc-client` to the version of the same backend release together with the image.

@@ -1,6 +1,6 @@
 import { test as base } from "#tests/e2e/utils/fixtures/isolated-fixture.js";
 import { PaperViewPageModel } from "#tests/e2e/paper/paper-view-page-model.js";
-import { createPaper } from "#tests/model-builder.js";
+import { createUniquePaper } from "#tests/e2e/utils/helper/papers.js";
 import { expect } from "@playwright/test";
 import { HomePageModel } from "#tests/e2e/homepage/home-page-model.js";
 import { ProjectPaperViewPageModel } from "#tests/e2e/project/paper/project-paper-view-page-model.js";
@@ -26,7 +26,7 @@ type PaperViewPageFixtures = {
  * - navigation bar
  */
 export const test = base.extend<PaperViewPageFixtures>({
-    paperViewPage: async ({ page, apiClient }, use) => {
+    paperViewPage: async ({ page, apiClient, backend }, use) => {
         const paperViewPage = new PaperViewPageModel(page);
         let project: Project | undefined = undefined;
         let papers: Paper[] | undefined = undefined;
@@ -36,14 +36,11 @@ export const test = base.extend<PaperViewPageFixtures>({
                 name: paperViewPage.projectName,
             }).response;
 
-            papers = await Promise.all(
-                Array.from(
-                    { length: 2 },
-                    (_, i) =>
-                        apiClient.createPaper(createPaper({ title: paperViewPage.paperNames[i] }))
-                            .response,
-                ),
-            );
+            // One call after another: the backend fails concurrent changes of the same data.
+            papers = [];
+            for (const title of paperViewPage.paperNames) {
+                papers.push(await apiClient.createPaper(createUniquePaper({ title })).response);
+            }
 
             for (const paper of papers) {
                 await apiClient.addPaperToProject({
@@ -52,6 +49,10 @@ export const test = base.extend<PaperViewPageFixtures>({
                     stage: 0n,
                 }).response;
             }
+            // Paper 0 cites paper 1, so paper 0 is in paper 1's forward references, the tab that
+            // the paper view opens with.
+            backend.addCitation(papers[0].id, papers[1].id);
+
             // Go to paper 1 instead of 0 so the navigation test doesn't have to scroll in the list entries
             await page.goto(`/paper/${papers[1].id}`);
 

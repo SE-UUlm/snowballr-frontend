@@ -37,3 +37,18 @@ export async function getNameOfCurrentUser(page: Page): Promise<Person> {
     const [firstName, lastName] = userName.split(" ");
     return { firstName, lastName };
 }
+
+/**
+ * Fills every required option in the open fetcher dialog, like a user has to before saving the
+ * fetcher; the backend rejects a fetcher whose required options are empty. A value the input
+ * already shows (e.g. its default) is entered again, so that the dialog takes it over.
+ *
+ * @param page - the page with the open fetcher dialog
+ */
+export async function fillRequiredFetcherOptions(page: Page) {
+    const dialog = page.getByRole("alertdialog");
+    await expect(dialog.getByTestId("alert-dialog-action")).toBeVisible();
+    for (const input of await dialog.locator("input[required]").all()) {
+        await input.fill((await input.inputValue()) || "e2e-option-value");
+    }
+}

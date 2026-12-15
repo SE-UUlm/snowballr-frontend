@@ -1,6 +1,7 @@
+import { fillRequiredFetcherOptions } from "#tests/e2e/utils/helper/helper.js";
 import { expect, type Locator, type Page } from "@playwright/test";
 import { ConfirmMaybeDecisionDialogModel } from "#tests/e2e/project/settings/slr/confirm-maybe-decision-dialog-model.js";
-import type { AuthSnowballRClient } from "#tests/e2e/utils/helper/mock-backend.js";
+import type { AuthSnowballRClient } from "#tests/e2e/utils/helper/backend.js";
 
 export class ProjectSLRSettingsPageModel {
     readonly page: Page;
@@ -115,6 +116,7 @@ export class ProjectSLRSettingsPageModel {
     async addFetcher(fetcherName: string) {
         const fetcherRow = this.getFetcherRow(fetcherName).first();
         await fetcherRow.getByRole("button").click();
+        await fillRequiredFetcherOptions(this.page);
         await this.page.getByTestId("alert-dialog-action").click();
     }
 
@@ -128,10 +130,14 @@ export class ProjectSLRSettingsPageModel {
         await expect(fetcherRow.getByRole("button")).toHaveCount(1);
     }
 
-    async getResetButton(fetcherName: string) {
+    /**
+     * @param optionId - the id of the option whose set-default button to return; `option1` is the
+     * first option of the backend's dummy fetcher 1
+     */
+    async getResetButton(fetcherName: string, optionId = "option1") {
         return this.page
             .getByRole("alertdialog", { name: `Edit ${fetcherName} Fetcher Options` })
-            .getByTestId("key-set-default-btn");
+            .getByTestId(`${optionId}-set-default-btn`);
     }
 
     async ensureResetButtonState(fetcherName: string, shouldBeEnabled: boolean) {

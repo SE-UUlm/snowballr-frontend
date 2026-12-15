@@ -6,8 +6,7 @@ import {
 } from "#tests/e2e/project/papers/project-papers-page-model.js";
 import { expect } from "@playwright/test";
 import { Author, type Paper } from "@se-uulm/snowballr-grpc-client/paper";
-import { createPaper } from "#tests/model-builder.js";
-import type { Project_Paper } from "@se-uulm/snowballr-grpc-client/project";
+import { createUniquePaper } from "#tests/e2e/utils/helper/papers.js";
 import { HomePageModel } from "#tests/e2e/homepage/home-page-model.js";
 import { ProjectDashboardPageModel } from "#tests/e2e/project/dashboard/project-dashboard-page-model.js";
 import { ProjectNavigationBarModel } from "#tests/e2e/project/project-navigation-bar-model.js";
@@ -35,15 +34,17 @@ export const test = base.extend<ProjectPapersPageFixtures>({
      * The papers are added to the project in the order they are created.
      * The local project paper ids are stored in `localProjectPaperIds` for later use.
      */
-    projectPapersPage: async ({ page, apiClient }, use) => {
+    projectPapersPage: async ({ page, apiClient, backend }, use) => {
         const projectPapersPage = new ProjectPapersPageModel(page);
 
         try {
-            apiClient
-                .createProject({ name: projectPapersPage.projectName })
-                .then((project) => (projectPapersPage.projectId = project.response.id));
+            const project = await apiClient.createProject({ name: projectPapersPage.projectName })
+                .response;
+            projectPapersPage.projectId = project.id;
+            backend.setMaxStage(project.id, 1);
 
-            const papers: Promise<Paper>[] = [];
+            // One call after another: the backend fails concurrent changes of the same data.
+            const createdPapers: Paper[] = [];
             for (let i = 0; i < TOTAL_PAPERS; i++) {
                 const stageIndex = Math.floor(i / NUM_PAPERS_PER_STAGE);
                 const paperIndex = i % NUM_PAPERS_PER_STAGE;
@@ -58,24 +59,20 @@ export const test = base.extend<ProjectPapersPageFixtures>({
                     },
                 ];
 
-                papers.push(apiClient.createPaper(createPaper({ title, authors, year })).response);
+                createdPapers.push(
+                    await apiClient.createPaper(createUniquePaper({ title, authors, year }))
+                        .response,
+                );
                 projectPapersPage.projectPaperNames.push(title);
             }
-            const createdPapers: Paper[] = [];
-            for (const paper of papers) {
-                createdPapers.push(await paper);
-            }
 
-            const projectPaperPromises: Promise<Project_Paper>[] = createdPapers.map((paper, i) => {
-                const stageIndex = Math.floor(i / NUM_PAPERS_PER_STAGE) === 0 ? 0n : 1n;
-                return apiClient.addPaperToProject({
+            for (const [i, paper] of createdPapers.entries()) {
+                const projectPaper = await apiClient.addPaperToProject({
                     projectId: projectPapersPage.projectId,
-                    stage: stageIndex,
+                    stage: Math.floor(i / NUM_PAPERS_PER_STAGE) === 0 ? 0n : 1n,
                     paperId: paper.id,
                 }).response;
-            });
-            for (const projectPaper of projectPaperPromises) {
-                projectPapersPage.localProjectPaperIds.push((await projectPaper).localId);
+                projectPapersPage.localProjectPaperIds.push(projectPaper.localId);
             }
 
             await page.goto(`project/${projectPapersPage.projectId}/papers`);
@@ -84,7 +81,6 @@ export const test = base.extend<ProjectPapersPageFixtures>({
             await use(projectPapersPage);
         } finally {
             // Soft delete the project after all tests.
-            // TODO: Delete all papers from the mock backend (Currently not supported).
             apiClient.softDeleteProject({ id: projectPapersPage.projectId });
         }
     },

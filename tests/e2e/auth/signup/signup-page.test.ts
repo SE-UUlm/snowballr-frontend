@@ -64,7 +64,7 @@ test.describe("Sign Up Tests", () => {
         await signUpPage.passwordInput.fill("Valid_Password12!");
         await signUpPage.signUpButton.click();
 
-        // The mock backend signs the user in on registration, so the sign-in page forwards to the home page
+        // Wherever the sign-up forwards to, it has to stay on this origin.
         await page.waitForURL((url) => url.pathname !== "/signup");
         expect(new URL(page.url()).origin).toBe(new URL(baseURL!).origin);
     });

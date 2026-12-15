@@ -1,3 +1,4 @@
+import { fillRequiredFetcherOptions } from "#tests/e2e/utils/helper/helper.js";
 import { expect, type Locator, type Page } from "@playwright/test";
 
 export class ProjectSetupSettingsPageModel {
@@ -19,6 +20,7 @@ export class ProjectSetupSettingsPageModel {
     async addFetcher(fetcherName: string) {
         const fetcherRow = this.getFetcherRow(fetcherName).first();
         await fetcherRow.getByRole("button").click();
+        await fillRequiredFetcherOptions(this.page);
         await this.page.getByTestId("alert-dialog-action").click();
     }
 

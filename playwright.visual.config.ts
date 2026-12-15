@@ -11,7 +11,8 @@ import { defineConfig, devices } from "@playwright/test";
  * the official Playwright Docker image, started by `scripts/run-visual-tests.js`,
  * which passes the WebSocket endpoint via `PW_VISUAL_WS_ENDPOINT`.
  * `exposeNetwork: "<loopback>"` lets the containerized browser reach the
- * frontend preview and the mock backends on the host's `localhost`.
+ * frontend preview on the host's `localhost`. Its API calls never leave the
+ * test runner, which answers them through `page.route` from the backend.
  */
 const wsEndpoint = process.env.PW_VISUAL_WS_ENDPOINT;
 if (!wsEndpoint) {
@@ -28,7 +29,8 @@ export default defineConfig({
     // same Linux container, so the same baselines are valid on every host.
     snapshotPathTemplate: "{testDir}/{testFileDir}/{testFileName}-snapshots/{arg}{ext}",
     forbidOnly: Boolean(process.env.CI),
-    // Each test has its own mock backend, so tests are independent; this also balances CI shards.
+    // Each test starts with an empty database, so tests are independent; this also balances CI
+    // shards.
     fullyParallel: true,
     // A visual diff is deterministic; retrying would only waste time.
     retries: 0,

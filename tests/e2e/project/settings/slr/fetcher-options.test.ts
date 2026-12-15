@@ -3,7 +3,8 @@ import { reloadWait } from "#tests/e2e/utils/helper/helper.js";
 import { test } from "#tests/e2e/project/settings/slr/project-slr-settings-page-fixture.js";
 import type { ProjectSettingsSidebarModel } from "#tests/e2e/project/settings/project-settings-sidebar-model.js";
 
-const fetcherName = "Semantic Scholar";
+// One of the dummy fetchers of the backend, with an optional option and a required one with a default.
+const fetcherName = "Dummy Fetcher 1";
 const SAVE_SUCCESS_MESSAGE = "Successfully updated project settings.";
 
 /**

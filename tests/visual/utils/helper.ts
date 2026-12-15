@@ -51,3 +51,25 @@ export async function expandViewportToFitScrollAreas(page: Page) {
     }
     throw new Error("The scroll areas still overflow after growing the viewport.");
 }
+
+/**
+ * Hides the ids of papers outside of a project. They are the beginning of a random UUID, so each is
+ * covered by a box of fixed width, which keeps the text after it in place.
+ *
+ * The stylesheet is added to the page because the `style` option of `toHaveScreenshot` has no
+ * effect in the browser container.
+ *
+ * @param page - the current page
+ */
+export async function hidePaperIds(page: Page) {
+    await page.addStyleTag({
+        content: `
+            .text-default-sb-nc > span[title] {
+                display: inline-block;
+                width: 4.5em;
+                color: transparent;
+                background: #ff00ff;
+            }
+        `,
+    });
+}

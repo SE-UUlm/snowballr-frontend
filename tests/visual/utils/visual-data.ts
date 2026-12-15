@@ -1,4 +1,4 @@
-import type { AuthSnowballRClient } from "#tests/e2e/utils/helper/mock-backend.js";
+import type { AuthSnowballRClient, DockerBackend } from "#tests/e2e/utils/helper/backend.js";
 import { CriterionCategory } from "@se-uulm/snowballr-grpc-client/criterion";
 import type { Paper } from "@se-uulm/snowballr-grpc-client/paper";
 import { PaperDecision, Project, ProjectStatus } from "@se-uulm/snowballr-grpc-client/project";
@@ -10,8 +10,9 @@ Fixed, hand-written data for the visual regression tests.
 It is deliberately independent of `tests/example-data.ts` and `tests/model-builder.ts`: any change to
 this data changes the screenshots, so it must only change together with the baselines.
 
-The mock backend assigns ids sequentially, so `seedVisualData` creates everything one after another
-(never in parallel) to get the same ids in every run.
+The backend numbers the papers of a project in the order they are added, so `seedVisualData` creates
+everything one after another (never in parallel) to get the same numbers in every run. All other ids
+are random UUIDs, which must therefore never be visible in a screenshot.
  */
 
 export const ACTIVE_PROJECT_NAME = "Testing Microservice Architectures";
@@ -162,6 +163,11 @@ const CRITERIA = [
 
 const READING_LIST: PaperKey[] = ["contractTesting", "endToEndFlakiness"];
 
+/** The other papers cite `contractTesting`, so it has forward references. */
+const CITATIONS: { paper: PaperKey; citedPaper: PaperKey }[] = (
+    ["chaosEngineering", "endToEndFlakiness", "serviceVirtualization", "testSelection"] as const
+).map((paper) => ({ paper, citedPaper: "contractTesting" }));
+
 export type VisualData = {
     activeProjectId: string;
     archivedProjectId: string;
@@ -171,10 +177,15 @@ export type VisualData = {
 
 /**
  * Creates the visual test data through the API as the authenticated user of `apiClient`.
- * Must run against a fresh mock backend so that the ids are always the same.
+ * Must run against an empty database so that the papers' numbers are always the same.
  */
-export async function seedVisualData(apiClient: AuthSnowballRClient): Promise<VisualData> {
+export async function seedVisualData(
+    apiClient: AuthSnowballRClient,
+    backend: DockerBackend,
+): Promise<VisualData> {
     const activeProject = await apiClient.createProject({ name: ACTIVE_PROJECT_NAME }).response;
+    // Some papers are in stage 1, which only the fetching of references would open otherwise.
+    backend.setMaxStage(activeProject.id, 1);
     const archivedProject = await apiClient.createProject({ name: ARCHIVED_PROJECT_NAME }).response;
     await apiClient.updateProject({
         project: Project.create({ id: archivedProject.id, status: ProjectStatus.ARCHIVED }),
@@ -186,7 +197,13 @@ export async function seedVisualData(apiClient: AuthSnowballRClient): Promise<Vi
             id: activeProject.id,
             settings: { decisionMatrix: DECISION_MATRIX },
         }),
-        mask: { paths: ["project.settings.decision_matrix"] },
+        // The backend only accepts the fields of the matrix, not the matrix as a whole.
+        mask: {
+            paths: [
+                "project.settings.decision_matrix.number_of_reviewers",
+                "project.settings.decision_matrix.patterns",
+            ],
+        },
     }).response;
 
     const criterionIds: string[] = [];
@@ -206,6 +223,9 @@ export async function seedVisualData(apiClient: AuthSnowballRClient): Promise<Vi
             backwardReferencedIds: [],
         }).response;
         paperIds[key] = created.id;
+    }
+    for (const { paper, citedPaper } of CITATIONS) {
+        backend.addCitation(paperIds[paper], paperIds[citedPaper]);
     }
 
     for (const { paper, stage, review } of PROJECT_PAPERS) {

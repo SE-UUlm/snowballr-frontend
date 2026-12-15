@@ -1,21 +1,14 @@
 import { expect, type Locator, type Page } from "@playwright/test";
 
 /**
- * Titles the mock backend generates for papers that only the fetchers know about, i.e. papers that
- * carry no id and have to be created before they can be added.
- *
- * @param query - the search query the papers were generated for
- * @returns the titles of the generated papers
+ * Titles of papers of the backend's dummy fetchers that match `SEARCH_QUERY` of the fixture. They
+ * are papers that only the fetchers know about, i.e. papers that carry no id and have to be
+ * created before they can be added.
  */
-export function fetcherOnlyPaperTitles(query: string): string[] {
-    return [
-        `A Survey of ${query}`,
-        `${query}: A Systematic Literature Review`,
-        `Towards a Better Understanding of ${query}`,
-        `An Empirical Study on ${query}`,
-        `Rethinking ${query} in Practice`,
-    ];
-}
+export const FETCHER_ONLY_PAPER_TITLES = [
+    "Augmented Reality: Shaping the Future of Education",
+    "The Rise of Virtual Reality in Entertainment",
+];
 
 /** Page object model of the "Search & Add" dialog of a stage on the project papers page. */
 export class AddPaperDialogModel {

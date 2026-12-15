@@ -3,7 +3,7 @@ import { ProjectPaperViewPageModel } from "#tests/e2e/project/paper/project-pape
 import { Project, SnowballingType } from "@se-uulm/snowballr-grpc-client/project";
 import { Criteria, Reviews } from "#tests/example-data.js";
 import type { Paper } from "@se-uulm/snowballr-grpc-client/paper";
-import { createPaper } from "#tests/model-builder.js";
+import { createUniquePaper } from "#tests/e2e/utils/helper/papers.js";
 import { SettingsSidebarModel } from "#tests/e2e/settings/settings-sidebar-model.js";
 import { ReviewSettingsPageModel } from "#tests/e2e/settings/review/review-settings-page-model.js";
 import { HomePageModel } from "#tests/e2e/homepage/home-page-model.js";
@@ -40,7 +40,7 @@ type ProjectPaperViewPageFixtures = {
  * - paper navigation
  */
 export const test = base.extend<ProjectPaperViewPageFixtures>({
-    projectPaperViewPage: async ({ page, apiClient }, use) => {
+    projectPaperViewPage: async ({ page, apiClient, backend }, use) => {
         const projectPaperViewPage = new ProjectPaperViewPageModel(page);
         let project: Project | undefined = undefined;
         let paper: Paper | undefined = undefined;
@@ -49,8 +49,10 @@ export const test = base.extend<ProjectPaperViewPageFixtures>({
             project = await apiClient.createProject({
                 name: projectPaperViewPage.projectName,
             }).response;
+            // The create paper tests add papers to stage 1.
+            backend.setMaxStage(project.id, 1);
 
-            paper = await apiClient.createPaper(createPaper({ title: "Paper 1" })).response;
+            paper = await apiClient.createPaper(createUniquePaper({ title: "Paper 1" })).response;
 
             const projectPaper = await apiClient.addPaperToProject({
                 projectId: project.id,
@@ -96,29 +98,26 @@ export const test = base.extend<ProjectPaperViewPageFixtures>({
                 mask: buildFieldMask(projectSettings, "project"),
             }).response;
 
-            await Promise.all([
-                apiClient.createCriterion({
-                    ...Criteria.demoCriterion1,
+            // One call after another: the backend fails concurrent changes of the same data.
+            for (const criterion of [
+                Criteria.demoCriterion1,
+                Criteria.demoCriterion2,
+                Criteria.demoCriterion3,
+            ]) {
+                await apiClient.createCriterion({
+                    ...criterion,
                     projectId: projectPaperViewPage.projectId,
-                }),
-                apiClient.createCriterion({
-                    ...Criteria.demoCriterion2,
-                    projectId: projectPaperViewPage.projectId,
-                }),
-                apiClient.createCriterion({
-                    ...Criteria.demoCriterion3,
-                    projectId: projectPaperViewPage.projectId,
-                }),
-            ]);
+                }).response;
+            }
 
-            const papers: Paper[] = await Promise.all(
-                Array.from(
-                    { length: 4 },
-                    (_, i) =>
-                        apiClient.createPaper(createPaper({ title: `Paper ${i} to decide on` }))
-                            .response,
-                ),
-            );
+            const papers: Paper[] = [];
+            for (let i = 0; i < 4; i++) {
+                papers.push(
+                    await apiClient.createPaper(
+                        createUniquePaper({ title: `Paper ${i} to decide on` }),
+                    ).response,
+                );
+            }
 
             for (const paper of papers) {
                 const projectPaper = await apiClient.addPaperToProject({
@@ -146,15 +145,15 @@ export const test = base.extend<ProjectPaperViewPageFixtures>({
                 name: projectPaperViewPage.projectName,
             }).response;
             projectPaperViewPage.projectId = project.id;
-            const papers: Paper[] = await Promise.all(
-                Array.from(
-                    { length: 3 },
-                    (_, i) =>
-                        apiClient.createPaper(
-                            createPaper({ title: `Paper ${i} to navigate`, id: i.toString() }),
-                        ).response,
-                ),
-            );
+            // One call after another: the backend fails concurrent changes of the same data.
+            const papers: Paper[] = [];
+            for (let i = 0; i < 3; i++) {
+                papers.push(
+                    await apiClient.createPaper(
+                        createUniquePaper({ title: `Paper ${i} to navigate` }),
+                    ).response,
+                );
+            }
             for (const paper of papers) {
                 const projectPaper = await apiClient.addPaperToProject({
                     projectId: projectPaperViewPage.projectId,
@@ -168,6 +167,8 @@ export const test = base.extend<ProjectPaperViewPageFixtures>({
                         projectId: projectPaperViewPage.projectId,
                         paperId: paper.id,
                         ...Reviews.demoReview1,
+                        // The project has no criteria.
+                        selectedCriteriaIds: [],
                     });
                 }
             }

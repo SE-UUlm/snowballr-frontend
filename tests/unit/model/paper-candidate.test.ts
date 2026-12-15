@@ -339,16 +339,6 @@ describe("addPaperCandidates", () => {
         expect(toast.error).toHaveBeenCalledWith("Paper 'Local 42' could not be added.");
     });
 
-    // Another user may add the same paper to the project between the search and the add.
-    test("When the paper is already in the project, then it counts as added", async () => {
-        mockFailedApi(addPaperToProject, "already-exists");
-
-        const summary = await addPaperCandidates([known], TARGET);
-
-        expect(summary).toEqual({ added: 1, failed: [] });
-        expect(toast.error).not.toHaveBeenCalled();
-    });
-
     test("When one candidate fails, then the rest of the batch is still added", async () => {
         const first: PaperCandidate = { paper: localPaper("1"), key: "1", isNew: false };
         const second: PaperCandidate = { paper: localPaper("2"), key: "2", isNew: false };

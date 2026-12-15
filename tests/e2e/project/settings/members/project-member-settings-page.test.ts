@@ -108,7 +108,7 @@ test.describe("Invite User Tests", () => {
             projectMembersSettingsPage.getUserSuccessFullyInvitedToast("jane.doe@example.com"),
         ).toBeVisible();
 
-        await projectMembersSettingsPage.checkForUser("jane.doe@example.com", "name");
+        // Someone without an account has no name, so only the email address is listed.
         await projectMembersSettingsPage.checkForUser("jane.doe@example.com", "email");
         await projectMembersSettingsPage.assertNumberOfProjectMembers({
             all: 2,

@@ -1,10 +1,11 @@
 // Credits to https://github.com/GreenAsJade/online-go.com/commit/0d24569d4d6f6187838c686a6fc7f3ee05657471#diff-8cf79278a8f33c5b40ee4195627e110f7fc7946a7aaaea7286ebcdae6195f9d3
 import { execSync, spawnSync } from "node:child_process";
-import { MOCK_BACKEND_IMAGE } from "#tests/e2e/utils/helper/mock-backend-version.js";
+import { BACKEND_IMAGE, POSTGRES_IMAGE } from "#tests/e2e/utils/helper/backend-version.js";
 
-execSync(`docker pull ${MOCK_BACKEND_IMAGE}`, {
-    stdio: "inherit",
-});
+// The tests start their containers with `--pull=never`, so that the workers don't pull concurrently.
+for (const image of [BACKEND_IMAGE, POSTGRES_IMAGE]) {
+    execSync(`docker pull ${image}`, { stdio: "inherit" });
+}
 
 /*
 Node strips types from .ts files by default since v22.18 and v23.6, so the flag below is needed on
