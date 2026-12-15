@@ -12,11 +12,12 @@ and point to the canonical page.
 
 - Organization: https://github.com/SE-UUlm
 - SnowballR (umbrella repo): https://github.com/SE-UUlm/snowballr
-- SnowballR API: https://github.com/SE-UUlm/snowballr-api
+- SnowballR API (archived, now part of the backend under `api/grpc`): https://github.com/SE-UUlm/snowballr-api
 - SnowballR Backend: https://github.com/SE-UUlm/snowballr-backend
 - SnowballR Frontend: https://github.com/SE-UUlm/snowballr-frontend
 - SnowballR CI: https://github.com/SE-UUlm/snowballr-ci
-- SnowballR Mock Backend: https://github.com/SE-UUlm/snowballr-mock-backend
+- SnowballR Mock Backend (archived, replaced by the real backend for development and E2E tests):
+  https://github.com/SE-UUlm/snowballr-mock-backend
 - SnowballR Backend (legacy): https://github.com/SE-UUlm/snowballr-backend-old
 
 ### Canonical documentation and what each covers
@@ -197,14 +198,6 @@ test("When the button is clicked, then the text should change", async () => {
 });
 ```
 
-## Issues
-
-- Use `.github/ISSUE_TEMPLATE` (when present) to pick the right template.
-
-## PRs
-
-- Use `.github/pull_request_template.md` (when present) for required sections.
-
 ## Git and CI conventions
 
 - PRs to `develop` must keep a linear history (`.github/workflows/git_conventions.yml`, using snowballr-ci's
@@ -212,8 +205,6 @@ test("When the button is clicked, then the text should change", async () => {
 - CI runs build, code quality checks (license, lint, type check), Docker build/publish, sharded E2E tests, and
   wiki lint/publish. Use merge commits when merging an approved PR.
 
-## Conventional commits
+## Issues, PRs and commits
 
-Commit messages follow Conventional Commits with a short type prefix and optional scope. Common types in this
-repo include: feat, fix, refactor, test, docs, chore, ci. Use lowercase types and keep the subject imperative
-and concise.
+Follow the [contribution workflow and conventions](https://github.com/SE-UUlm/snowballr/wiki/Contributing#contribution-workflow--conventions).
