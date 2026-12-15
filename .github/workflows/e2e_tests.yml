@@ -26,6 +26,7 @@ jobs:
         runs-on: ubuntu-latest
         outputs:
             matrix: ${{ steps.create-matrix.outputs.matrix }}
+            has-e2e-tests: ${{ steps.create-matrix.outputs.has-e2e-tests }}
             visual-matrix: ${{ steps.create-matrix.outputs.visual-matrix }}
             is-fast-failing: ${{ steps.create-matrix.outputs.is-fast-failing }}
             is-complete-run: ${{ steps.create-matrix.outputs.is-complete-run }}
@@ -59,7 +60,8 @@ jobs:
                   fi
 
                   # Prints a shard matrix for the tests that `playwright test --list` finds with the
-                  # given arguments, splitting them into shards of TESTS_PER_SHARD tests (at least one).
+                  # given arguments, splitting them into shards of TESTS_PER_SHARD tests (at least one
+                  # if there are any tests, none otherwise).
                   create_matrix() {
                     local test_count shards shard_array
                     test_count="$(pnpm exec playwright test --list --reporter list "$@" | tail -n1 | sed -E 's/^Total: *([0-9]+).*/\1/')"
@@ -68,17 +70,19 @@ jobs:
                       return 1
                     fi
 
-                    shards=$((test_count / ${{ env.TESTS_PER_SHARD }})); [ $shards -eq 0 ] && shards=1
+                    shards=$((test_count / ${{ env.TESTS_PER_SHARD }}))
+                    [ "$test_count" -gt 0 ] && [ $shards -eq 0 ] && shards=1
                     echo "Dividing $test_count tests on $shards shards" >&2
 
-                    shard_array=$(seq -s, 1 $shards | sed 's/,/","/g')
-                    echo "{\"shard\": [\"$shard_array\"]}"
+                    jq -cn --argjson shards "$shards" '{shard: [range(1; $shards + 1) | tostring]}'
                   }
 
                   # E2E tests that will actually run
                   matrix="$(create_matrix "${only_changed[@]}")"
                   echo "E2E matrix: $matrix"
                   echo "matrix=$matrix" >> "$GITHUB_OUTPUT"
+                  # GitHub Actions rejects an empty matrix, so the E2E jobs are skipped instead.
+                  echo "has-e2e-tests=$(jq '.shard | length > 0' <<<"$matrix")" >> "$GITHUB_OUTPUT"
 
                   # Visual regression tests always run completely, never only the changed ones.
                   # Listing doesn't connect to the browser, so a placeholder endpoint suffices.
@@ -88,7 +92,7 @@ jobs:
 
     ff-e2e-test:
         name: Fast-Failing End-to-End Testing with Playwright
-        if: ${{ needs.determine-shards.outputs.is-fast-failing == 'true' }}
+        if: ${{ needs.determine-shards.outputs.is-fast-failing == 'true' && needs.determine-shards.outputs.has-e2e-tests == 'true' }}
         runs-on: ubuntu-24.04
         timeout-minutes: 30
         needs: determine-shards
@@ -118,7 +122,7 @@ jobs:
 
     e2e-test:
         name: Complete End-to-End Testing with Playwright
-        if: ${{ needs.determine-shards.outputs.is-complete-run == 'true' }}
+        if: ${{ needs.determine-shards.outputs.is-complete-run == 'true' && needs.determine-shards.outputs.has-e2e-tests == 'true' }}
         runs-on: ubuntu-24.04
         timeout-minutes: 30
         needs: determine-shards
