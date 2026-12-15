@@ -95,7 +95,7 @@ Tracked by [SE-UUlm/snowballr#69](https://github.com/SE-UUlm/snowballr/issues/69
       `ALREADY_EXISTS`. Remove the `already-exists` branch after `addPaperToProject` in `addPaperCandidates`
       (`src/lib/model/paper-candidate.ts`), its unit test and the note in the `addPaperToProject` doc comment
 - [x] Update wiki/Testing.md
-- [ ] Archive `snowballr-mock-backend` once nothing else depends on it
+- [x] Archive `snowballr-mock-backend` once nothing else depends on it
 
 ## Step 3: REST wiring (no domain switched yet)
 
